@@ -92,7 +92,7 @@ const NAV_LINKS = [
   { name: 'Registro de acciones', icon: 'history', href: '/organizacion/registro', group: 'Documentación', perm: 'AB3' },
   { name: 'Reportes', icon: 'summarize', href: '/reportes', group: 'Documentación', perm: 'AC1' },
   { name: 'Manuales', icon: 'library_books', href: '/manuales', group: 'Documentación', perm: 'AA1' },
-  { name: 'Cotizaciones', icon: 'request_quote', href: '/cotizaciones', group: 'Documentación' },
+  // Cotizaciones: NO va en el menú a propósito (acceso solo escribiendo /cotizaciones).
   // Expediente Aerocivil oculto a pedido del usuario (2026-09-30) — la página
   // /aerocivil sigue intacta, solo se quita el enlace del sidebar.
   // { name: 'Expediente Aerocivil', icon: 'flight_takeoff', href: '/aerocivil', group: 'Documentación' },

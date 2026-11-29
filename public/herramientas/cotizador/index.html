@@ -401,6 +401,76 @@ $("#newq").onclick=()=>{
   renderItems();refresh();window.scrollTo({top:0});toast("Nueva cotización: "+S.num);
 };
 renderItems();refresh();
+
+/* ===== Integración BitaFly: numeración automática + clientes (servidor) =====
+   Dentro del app (bitafly.com) este iframe es del mismo origen, así que puede
+   llamar a las APIs con la sesión del usuario. Si no hay sesión/organización,
+   el cotizador sigue funcionando con numeración local. */
+(async function(){
+  let org=null;
+  try{
+    const ctx=await fetch('/api/duty/context',{credentials:'same-origin'}).then(r=>r.ok?r.json():null);
+    try{ org=sessionStorage.getItem('bitafly_v2_org'); }catch(e){}
+    const orgs=(ctx&&ctx.organizations)||[];
+    if(!org||!orgs.some(o=>o.id===org)) org=(orgs[0]&&orgs[0].id)||null;
+  }catch(e){}
+  if(!org) return; // sin organización: numeración local (comportamiento original)
+
+  const numInput=document.querySelector('[data-k="num"]');
+  if(numInput){ numInput.readOnly=true; numInput.style.background='#F0F2F5'; numInput.title='Número automático y consecutivo'; }
+
+  async function nextNumber(){
+    try{ const r=await fetch('/api/cotizaciones/siguiente?organizationId='+encodeURIComponent(org),{credentials:'same-origin'});
+      if(r.ok){ const j=await r.json(); if(j&&j.numero){ S.num=j.numero; if(numInput) numInput.value=j.numero; } } }catch(e){}
+  }
+  function fill(c){ const map={doc:'documento',contact:'contacto',city:'ciudad',phone:'telefono',addr:'direccion',email:'correo'};
+    S.client.name=c.nombre||S.client.name; Object.keys(map).forEach(k=>{S.client[k]=c[map[k]]||'';});
+    document.querySelectorAll('[data-k^="client."]').forEach(i=>{i.value=getPath(i.dataset.k)||'';}); }
+  async function loadClients(){
+    try{ const r=await fetch('/api/cotizaciones/clientes?organizationId='+encodeURIComponent(org),{credentials:'same-origin'});
+      if(!r.ok) return; const j=await r.json(); const list=(j&&j.clientes)||[];
+      const nameInput=document.querySelector('[data-k="client.name"]'); if(!nameInput) return;
+      let dl=document.getElementById('cot_clientes_dl');
+      if(!dl){ dl=document.createElement('datalist'); dl.id='cot_clientes_dl'; document.body.appendChild(dl);
+        nameInput.setAttribute('list','cot_clientes_dl'); nameInput.setAttribute('autocomplete','off');
+        nameInput.addEventListener('change',()=>{ const m=(window.__cotClients||[]).find(c=>(c.nombre||'').trim().toLowerCase()===nameInput.value.trim().toLowerCase()); if(m) fill(m); }); }
+      window.__cotClients=list;
+      dl.innerHTML=list.map(c=>'<option value="'+String(c.nombre||'').replace(/"/g,'&quot;')+'">'+(c.documento?('Doc. '+c.documento):'')+'</option>').join('');
+    }catch(e){}
+  }
+
+  // Al descargar: asigna el número definitivo y guarda el cliente, luego genera el PDF.
+  $("#dl").onclick=async function(){
+    const D=getData(),R=calc(D.items,D.rate);
+    if(!D.client.name.trim()){toast("Escribe el nombre del cliente.");return}
+    if(!R.rows.length){toast("Agrega al menos un producto con cantidad y valor.");return}
+    if(!window.jspdf){toast("No cargó el generador de PDF. Recarga la página.");return}
+    const btn=$("#dl"); btn.disabled=true;
+    try{
+      const resp=await fetch('/api/cotizaciones',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({organizationId:org,
+          cliente:{nombre:D.client.name,documento:D.client.doc,contacto:D.client.contact,ciudad:D.client.city,telefono:D.client.phone,direccion:D.client.addr,correo:D.client.email},
+          total:R.total, detalle:D.items})});
+      if(resp.ok){ const j=await resp.json(); if(j&&j.numero){ S.num=j.numero; if(numInput) numInput.value=j.numero; } }
+      else { toast("No se pudo numerar/guardar; se descarga con número provisional."); }
+      const doc=buildPdf(window.jspdf.jsPDF,getData(),LOGO);
+      doc.save("Cotizacion_"+slug(S.num)+"_"+slug(D.client.name).slice(0,30)+".pdf");
+      toast("PDF descargado");
+      await nextNumber(); await loadClients();
+    }catch(e){ toast("No se pudo generar el PDF."); }
+    finally{ btn.disabled=false; }
+  };
+  // Nueva: limpia el formulario y pide al servidor el siguiente número.
+  $("#newq").onclick=function(){
+    S.date=todayISO();
+    S.client={name:"",doc:"",contact:"",city:"",addr:"",email:"",phone:""};S.items=[{d:"",s:"",q:"1",p:""}];S.notes="";
+    document.querySelectorAll("[data-k]").forEach(i=>i.value=getPath(i.dataset.k)||"");
+    renderItems();refresh();window.scrollTo({top:0});
+    nextNumber();
+  };
+
+  await nextNumber(); await loadClients();
+})();
 </script>
 </body>
 </html>

@@ -436,55 +436,114 @@ renderItems();refresh();
   }catch(e){}
   if(!org) return; // sin organización: numeración local (comportamiento original)
 
+  const escH=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  let editandoId=null; // id de la cotización que se está editando (null = nueva)
+
   const numInput=document.querySelector('[data-k="num"]');
   if(numInput){ numInput.readOnly=true; numInput.style.background='#F0F2F5'; numInput.title='Número automático y consecutivo'; }
 
+  // Banner de edición
+  const banner=document.createElement('div');
+  banner.style.cssText='display:none;position:sticky;top:0;z-index:40;background:#FEF3C7;color:#92400E;padding:9px 16px;font-size:13px;font-weight:600;text-align:center';
+  const barEl=document.querySelector('.bar'); if(barEl) barEl.insertAdjacentElement('afterend', banner);
+
   async function nextNumber(){
+    if(editandoId) return; // editando: conserva el número de la cotización
     try{ const r=await fetch('/api/cotizaciones/siguiente?organizationId='+encodeURIComponent(org),{credentials:'same-origin'});
       if(r.ok){ const j=await r.json(); if(j&&j.numero){ S.num=j.numero; if(numInput) numInput.value=j.numero; } } }catch(e){}
   }
   function fill(c){ const map={doc:'documento',contact:'contacto',city:'ciudad',phone:'telefono',addr:'direccion',email:'correo'};
     S.client.name=c.nombre||S.client.name; Object.keys(map).forEach(k=>{S.client[k]=c[map[k]]||'';});
     document.querySelectorAll('[data-k^="client."]').forEach(i=>{i.value=getPath(i.dataset.k)||'';}); }
+
+  // ===== Autocompletado de clientes (desplegable propio, compatible con Safari) =====
+  const nameInput=document.querySelector('[data-k="client.name"]');
+  const ac=document.createElement('div');
+  ac.style.cssText='position:fixed;z-index:60;background:#fff;border:1px solid #E5E7EB;border-radius:8px;box-shadow:0 10px 28px rgba(0,0,0,.14);max-height:260px;overflow:auto;display:none;font-size:14px';
+  document.body.appendChild(ac);
+  function posAc(){ if(!nameInput) return; const r=nameInput.getBoundingClientRect(); ac.style.left=r.left+'px'; ac.style.top=(r.bottom+4)+'px'; ac.style.width=r.width+'px'; }
+  function showAc(){
+    if(!nameInput) return;
+    const q=nameInput.value.trim().toLowerCase();
+    const list=window.__cotClients||[];
+    const matches=(q?list.filter(c=>((c.nombre||'')+' '+(c.documento||'')).toLowerCase().includes(q)):list).slice(0,8);
+    if(!matches.length){ ac.style.display='none'; return; }
+    posAc();
+    ac.innerHTML=matches.map(c=>'<div data-id="'+escH(c.id)+'" style="padding:9px 12px;cursor:pointer;border-bottom:1px solid #F3F4F6">'
+      +'<div style="font-weight:600;color:#111827">'+escH(c.nombre||'')+'</div>'
+      +'<div style="color:#6B7280;font-size:12px">'+[c.documento?('Doc. '+c.documento):'', c.ciudad||''].filter(Boolean).join(' · ')+'</div></div>').join('');
+    ac.style.display='block';
+  }
+  ac.addEventListener('mousedown',e=>{ const row=e.target.closest('[data-id]'); if(!row) return; e.preventDefault();
+    const c=(window.__cotClients||[]).find(x=>x.id===row.getAttribute('data-id')); if(c) fill(c); ac.style.display='none'; });
+  if(nameInput){
+    nameInput.setAttribute('autocomplete','off');
+    nameInput.addEventListener('input', showAc);
+    nameInput.addEventListener('focus', showAc);
+    nameInput.addEventListener('blur', ()=>setTimeout(()=>{ ac.style.display='none'; }, 160));
+    window.addEventListener('scroll', ()=>{ if(ac.style.display!=='none') posAc(); }, true);
+  }
   async function loadClients(){
     try{ const r=await fetch('/api/cotizaciones/clientes?organizationId='+encodeURIComponent(org),{credentials:'same-origin'});
-      if(!r.ok) return; const j=await r.json(); const list=(j&&j.clientes)||[];
-      const nameInput=document.querySelector('[data-k="client.name"]'); if(!nameInput) return;
-      let dl=document.getElementById('cot_clientes_dl');
-      if(!dl){ dl=document.createElement('datalist'); dl.id='cot_clientes_dl'; document.body.appendChild(dl);
-        nameInput.setAttribute('list','cot_clientes_dl'); nameInput.setAttribute('autocomplete','off');
-        nameInput.addEventListener('change',()=>{ const m=(window.__cotClients||[]).find(c=>(c.nombre||'').trim().toLowerCase()===nameInput.value.trim().toLowerCase()); if(m) fill(m); }); }
-      window.__cotClients=list;
-      dl.innerHTML=list.map(c=>'<option value="'+String(c.nombre||'').replace(/"/g,'&quot;')+'">'+(c.documento?('Doc. '+c.documento):'')+'</option>').join('');
+      if(!r.ok) return; const j=await r.json(); window.__cotClients=(j&&j.clientes)||[];
     }catch(e){}
   }
 
-  // Al descargar: asigna el número definitivo y guarda el cliente, luego genera el PDF.
+  // ===== Edición: cargar / salir =====
+  function loadForm(f){
+    Object.keys(S).forEach(k=>{ delete S[k]; });
+    Object.assign(S, f);
+    document.querySelectorAll('[data-k]').forEach(i=>{ i.value=getPath(i.dataset.k)||''; });
+    renderItems(); refresh();
+  }
+  function entrarEdicion(row){
+    if(row.form){ loadForm(row.form); }
+    else {
+      S.client.name=row.cliente_nombre||''; S.client.doc=row.cliente_documento||'';
+      if(Array.isArray(row.detalle)&&row.detalle.length) S.items=row.detalle;
+      document.querySelectorAll('[data-k]').forEach(i=>{ i.value=getPath(i.dataset.k)||''; });
+      renderItems(); refresh();
+    }
+    editandoId=row.id;
+    S.num=row.numero; if(numInput){ numInput.value=row.numero; numInput.title='Editando esta cotización'; }
+    banner.textContent='✏️ Editando '+row.numero+' — al descargar se actualizará (mismo número)';
+    banner.style.display='block';
+    closeHist(); window.scrollTo({top:0}); toast('Editando '+row.numero);
+  }
+  function salirEdicion(){ editandoId=null; banner.style.display='none'; if(numInput) numInput.title='Número automático y consecutivo'; }
+
+  // ===== Descargar: genera el PDF y guarda/actualiza en el servidor =====
   $("#dl").onclick=function(){
     const D=getData(),R=calc(D.items,D.rate);
     if(!D.client.name.trim()){toast("Escribe el nombre del cliente.");return}
     if(!R.rows.length){toast("Agrega al menos un producto con cantidad y valor.");return}
     if(!window.jspdf){toast("No cargó el generador de PDF. Recarga la página.");return}
-    // 1) Generar y descargar el PDF DE INMEDIATO (mismo gesto del usuario; si se
-    //    hace tras un await, el navegador bloquea la descarga).
+    let form=null; try{ form=JSON.parse(JSON.stringify(S)); }catch(e){}
     try{
       const doc=buildPdf(window.jspdf.jsPDF,getData(),LOGO);
       descargarPdf(doc, "Cotizacion_"+slug(S.num)+"_"+slug(D.client.name).slice(0,30)+".pdf");
       if(!esSafari) toast("PDF descargado");
     }catch(e){ toast("No se pudo generar el PDF."); return; }
-    // 2) Después, registrar en el servidor (cliente + número) y preparar el siguiente.
+    const payloadCliente={nombre:D.client.name,documento:D.client.doc,contacto:D.client.contact,ciudad:D.client.city,telefono:D.client.phone,direccion:D.client.addr,correo:D.client.email};
+    const editing=editandoId;
     (async function(){
       try{
-        await fetch('/api/cotizaciones',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({organizationId:org,
-            cliente:{nombre:D.client.name,documento:D.client.doc,contacto:D.client.contact,ciudad:D.client.city,telefono:D.client.phone,direccion:D.client.addr,correo:D.client.email},
-            total:R.total, detalle:D.items})});
+        if(editing){
+          await fetch('/api/cotizaciones',{method:'PUT',credentials:'same-origin',headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({id:editing, organizationId:org, cliente:payloadCliente, total:R.total, detalle:D.items, form})});
+        } else {
+          await fetch('/api/cotizaciones',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({organizationId:org, cliente:payloadCliente, total:R.total, detalle:D.items, form})});
+        }
       }catch(e){}
-      await nextNumber(); await loadClients();
+      if(editing){ salirEdicion(); await nextNumber(); }
+      else { await nextNumber(); }
+      await loadClients();
     })();
   };
-  // Nueva: limpia el formulario y pide al servidor el siguiente número.
+  // Nueva: limpia el formulario, sale de edición y pide el siguiente número.
   $("#newq").onclick=function(){
+    salirEdicion();
     S.date=todayISO();
     S.client={name:"",doc:"",contact:"",city:"",addr:"",email:"",phone:""};S.items=[{d:"",s:"",q:"1",p:""}];S.notes="";
     document.querySelectorAll("[data-k]").forEach(i=>i.value=getPath(i.dataset.k)||"");
@@ -492,17 +551,17 @@ renderItems();refresh();
     nextNumber();
   };
 
-  // Historial de cotizaciones (panel modal).
+  // ===== Historial (panel modal, con edición) =====
   const bar=document.querySelector('.bar .in');
   const histBtn=document.createElement('button'); histBtn.type='button'; histBtn.textContent='Historial';
   if(bar){ bar.insertBefore(histBtn, document.getElementById('newq')); }
   const overlay=document.createElement('div');
   overlay.style.cssText='position:fixed;inset:0;background:rgba(17,24,39,.45);display:none;z-index:50;padding:24px;overflow:auto';
-  overlay.innerHTML='<div style="max-width:900px;margin:0 auto;background:#fff;border-radius:6px;padding:16px">'
+  overlay.innerHTML='<div style="max-width:940px;margin:0 auto;background:#fff;border-radius:6px;padding:16px">'
     +'<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><h2 style="font-size:16px;margin:0 auto 0 0">Historial de cotizaciones</h2><button type="button" id="hist_close">Cerrar</button></div>'
     +'<div class="tw" id="hist_body"><p style="color:#6B7280">Cargando…</p></div></div>';
   document.body.appendChild(overlay);
-  const closeHist=()=>{ overlay.style.display='none'; };
+  function closeHist(){ overlay.style.display='none'; }
   overlay.querySelector('#hist_close').onclick=closeHist;
   overlay.addEventListener('click',e=>{ if(e.target===overlay) closeHist(); });
   histBtn.onclick=async function(){
@@ -513,11 +572,12 @@ renderItems();refresh();
       if(!r.ok){ body.innerHTML='<p style="color:#B91C1C">No se pudo cargar el historial.</p>'; return; }
       const j=await r.json(); const rows=(j&&j.cotizaciones)||[];
       if(!rows.length){ body.innerHTML='<p style="color:#6B7280">Aún no hay cotizaciones.</p>'; return; }
-      const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
       const fdate=iso=>{ try{ return new Date(iso).toLocaleDateString('es-CO',{year:'numeric',month:'short',day:'2-digit'}); }catch(e){ return ''; } };
-      body.innerHTML='<table><thead><tr><th>Número</th><th>Fecha</th><th>Cliente</th><th class="r">Total</th></tr></thead><tbody>'
-        +rows.map(c=>'<tr><td>'+esc(c.numero)+'</td><td>'+fdate(c.created_at)+'</td><td>'+esc(c.cliente_nombre||'')+(c.cliente_documento?(' <span style="color:#6B7280">· '+esc(c.cliente_documento)+'</span>'):'')+'</td><td class="r">'+(c.total!=null?fmtCOP(c.total):'')+'</td></tr>').join('')
+      body.innerHTML='<table><thead><tr><th>Número</th><th>Fecha</th><th>Cliente</th><th class="r">Total</th><th></th></tr></thead><tbody>'
+        +rows.map(c=>'<tr><td>'+escH(c.numero)+'</td><td>'+fdate(c.created_at)+'</td><td>'+escH(c.cliente_nombre||'')+(c.cliente_documento?(' <span style="color:#6B7280">· '+escH(c.cliente_documento)+'</span>'):'')+'</td><td class="r">'+(c.total!=null?fmtCOP(c.total):'')+'</td>'
+          +'<td class="r"><button type="button" data-edit="'+escH(c.id)+'" style="color:#1769E0;font-weight:600;background:none;border:none;cursor:pointer">Editar</button></td></tr>').join('')
         +'</tbody></table>';
+      body.querySelectorAll('button[data-edit]').forEach(b=>{ b.onclick=()=>{ const row=rows.find(x=>x.id===b.getAttribute('data-edit')); if(row) entrarEdicion(row); }; });
     }catch(e){ body.innerHTML='<p style="color:#B91C1C">Error al cargar el historial.</p>'; }
   };
 

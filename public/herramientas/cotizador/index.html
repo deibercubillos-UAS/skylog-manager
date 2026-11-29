@@ -381,6 +381,26 @@ document.querySelectorAll("[data-k]").forEach(inp=>{
 });
 let tt;function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("on"),3500)}
 const slug=s=>String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^A-Za-z0-9]+/g,"_").replace(/^_|_$/g,"");
+// Descarga del PDF compatible con Safari/WebView. Safari no respeta bien
+// <a download> con blobs dentro de un iframe, así que ahí se abre en una
+// pestaña nueva (el usuario lo guarda/comparte desde el visor). En los demás
+// navegadores (Chrome, etc.) se descarga directo con el nombre del archivo.
+const esSafari = /^((?!chrome|chromium|crios|android|fxios|edg).)*safari/i.test(navigator.userAgent||"");
+function descargarPdf(doc, filename){
+  try{
+    const url = URL.createObjectURL(doc.output("blob"));
+    if(esSafari){
+      const win = window.open(url, "_blank");
+      if(!win){ doc.save(filename); }        // popup bloqueado: intento normal
+      else { toast("PDF abierto en una pestaña nueva — guárdalo con ⌘S"); }
+    } else {
+      const a = document.createElement("a");
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+    }
+    setTimeout(()=>{ try{ URL.revokeObjectURL(url); }catch(e){} }, 20000);
+  }catch(e){ try{ doc.save(filename); }catch(_){} }
+}
 $("#dl").onclick=()=>{
   const D=getData(),R=calc(D.items,D.rate);
   if(!D.client.name.trim()){toast("Escribe el nombre del cliente.");return}
@@ -388,7 +408,7 @@ $("#dl").onclick=()=>{
   if(!window.jspdf){toast("No cargó el generador de PDF. Recarga la página.");return}
   try{
     const doc=buildPdf(window.jspdf.jsPDF,D,LOGO);
-    doc.save("Cotizacion_"+slug(D.num)+"_"+slug(D.client.name).slice(0,30)+".pdf");
+    descargarPdf(doc, "Cotizacion_"+slug(D.num)+"_"+slug(D.client.name).slice(0,30)+".pdf");
     const m=/-(\d+)$/.exec(S.num);if(m)store.set("next",parseInt(m[1],10)+1);
     toast("PDF descargado");
   }catch(e){toast("No se pudo generar el PDF.")}
@@ -449,8 +469,8 @@ renderItems();refresh();
     //    hace tras un await, el navegador bloquea la descarga).
     try{
       const doc=buildPdf(window.jspdf.jsPDF,getData(),LOGO);
-      doc.save("Cotizacion_"+slug(S.num)+"_"+slug(D.client.name).slice(0,30)+".pdf");
-      toast("PDF descargado");
+      descargarPdf(doc, "Cotizacion_"+slug(S.num)+"_"+slug(D.client.name).slice(0,30)+".pdf");
+      if(!esSafari) toast("PDF descargado");
     }catch(e){ toast("No se pudo generar el PDF."); return; }
     // 2) Después, registrar en el servidor (cliente + número) y preparar el siguiente.
     (async function(){

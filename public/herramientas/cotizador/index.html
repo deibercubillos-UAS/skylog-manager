@@ -469,6 +469,35 @@ renderItems();refresh();
     nextNumber();
   };
 
+  // Historial de cotizaciones (panel modal).
+  const bar=document.querySelector('.bar .in');
+  const histBtn=document.createElement('button'); histBtn.type='button'; histBtn.textContent='Historial';
+  if(bar){ bar.insertBefore(histBtn, document.getElementById('newq')); }
+  const overlay=document.createElement('div');
+  overlay.style.cssText='position:fixed;inset:0;background:rgba(17,24,39,.45);display:none;z-index:50;padding:24px;overflow:auto';
+  overlay.innerHTML='<div style="max-width:900px;margin:0 auto;background:#fff;border-radius:6px;padding:16px">'
+    +'<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><h2 style="font-size:16px;margin:0 auto 0 0">Historial de cotizaciones</h2><button type="button" id="hist_close">Cerrar</button></div>'
+    +'<div class="tw" id="hist_body"><p style="color:#6B7280">Cargando…</p></div></div>';
+  document.body.appendChild(overlay);
+  const closeHist=()=>{ overlay.style.display='none'; };
+  overlay.querySelector('#hist_close').onclick=closeHist;
+  overlay.addEventListener('click',e=>{ if(e.target===overlay) closeHist(); });
+  histBtn.onclick=async function(){
+    overlay.style.display='block';
+    const body=overlay.querySelector('#hist_body'); body.innerHTML='<p style="color:#6B7280">Cargando…</p>';
+    try{
+      const r=await fetch('/api/cotizaciones?organizationId='+encodeURIComponent(org),{credentials:'same-origin'});
+      if(!r.ok){ body.innerHTML='<p style="color:#B91C1C">No se pudo cargar el historial.</p>'; return; }
+      const j=await r.json(); const rows=(j&&j.cotizaciones)||[];
+      if(!rows.length){ body.innerHTML='<p style="color:#6B7280">Aún no hay cotizaciones.</p>'; return; }
+      const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+      const fdate=iso=>{ try{ return new Date(iso).toLocaleDateString('es-CO',{year:'numeric',month:'short',day:'2-digit'}); }catch(e){ return ''; } };
+      body.innerHTML='<table><thead><tr><th>Número</th><th>Fecha</th><th>Cliente</th><th class="r">Total</th></tr></thead><tbody>'
+        +rows.map(c=>'<tr><td>'+esc(c.numero)+'</td><td>'+fdate(c.created_at)+'</td><td>'+esc(c.cliente_nombre||'')+(c.cliente_documento?(' <span style="color:#6B7280">· '+esc(c.cliente_documento)+'</span>'):'')+'</td><td class="r">'+(c.total!=null?fmtCOP(c.total):'')+'</td></tr>').join('')
+        +'</tbody></table>';
+    }catch(e){ body.innerHTML='<p style="color:#B91C1C">Error al cargar el historial.</p>'; }
+  };
+
   await nextNumber(); await loadClients();
 })();
 </script>

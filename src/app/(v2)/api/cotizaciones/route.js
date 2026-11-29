@@ -16,6 +16,30 @@ const clean = (s) => {
   return t || null;
 };
 
+// GET — historial de cotizaciones de la organización (más recientes primero).
+export async function GET(request) {
+  const supabase = await createClientSSR();
+  const user = await getAuthUser(supabase);
+  if (!user) return Response.json({ error: 'No autenticado' }, { status: 401 });
+
+  const organizationId = new URL(request.url).searchParams.get('organizationId');
+  if (!organizationId) return Response.json({ error: 'organizationId requerido' }, { status: 400 });
+
+  const { personId, organizationIds } = await resolveCurrentPerson(supabase, user.id);
+  if (!personId || !(organizationIds || []).includes(organizationId)) {
+    return Response.json({ error: 'No autorizado' }, { status: 403 });
+  }
+
+  const { data, error } = await supabase
+    .from('cotizaciones')
+    .select('id, numero, anio, consecutivo, cliente_nombre, cliente_documento, total, created_at')
+    .eq('organization_id', organizationId)
+    .order('created_at', { ascending: false })
+    .limit(300);
+  if (error) return Response.json({ error: 'No se pudieron listar las cotizaciones' }, { status: 500 });
+  return Response.json({ cotizaciones: data || [] });
+}
+
 export async function POST(request) {
   const supabase = await createClientSSR();
   const user = await getAuthUser(supabase);

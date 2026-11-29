@@ -7,6 +7,7 @@ import { createClientSSR } from '@/lib/supabaseServer';
 import { resolveCurrentPerson } from '@/lib/v2/duty';
 import { getAuthUser } from '@/lib/v2/authUser';
 import { dbError } from '@/lib/v2/apiErrors';
+import { siguienteConsecutivo, numeroCotizacion } from '@/lib/v2/cotizaciones';
 
 export const dynamic = 'force-dynamic';
 
@@ -121,8 +122,8 @@ export async function POST(request) {
       .limit(1)
       .maybeSingle();
     if (maxError) return dbError(maxError, 'cotizaciones/siguiente');
-    const consecutivo = (ultimo?.consecutivo || 0) + 1;
-    const numero = `COT-${anio}-${String(consecutivo).padStart(3, '0')}`;
+    const consecutivo = siguienteConsecutivo(ultimo?.consecutivo || 0);
+    const numero = numeroCotizacion(anio, consecutivo);
     const { error: insError } = await supabase.from('cotizaciones').insert({
       organization_id: organizationId,
       anio,

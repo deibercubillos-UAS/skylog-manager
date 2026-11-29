@@ -4,6 +4,7 @@
 import { createClientSSR } from '@/lib/supabaseServer';
 import { resolveCurrentPerson } from '@/lib/v2/duty';
 import { getAuthUser } from '@/lib/v2/authUser';
+import { siguienteConsecutivo, numeroCotizacion } from '@/lib/v2/cotizaciones';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,6 +30,6 @@ export async function GET(request) {
     .order('consecutivo', { ascending: false })
     .limit(1)
     .maybeSingle();
-  const consecutivo = (data?.consecutivo || 0) + 1;
-  return Response.json({ numero: `COT-${anio}-${String(consecutivo).padStart(3, '0')}`, anio, consecutivo });
+  const consecutivo = siguienteConsecutivo(data?.consecutivo || 0);
+  return Response.json({ numero: numeroCotizacion(anio, consecutivo), anio, consecutivo });
 }

@@ -35,7 +35,10 @@ export default function BienvenidaPage() {
         <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-white via-white/80 to-transparent" />
 
         {/* Marca — logo en blanco (sin placa) + nombre en Exo 2 italic */}
-        <div className="absolute top-0 inset-x-0 px-6 pt-6 flex items-center gap-3">
+        <div
+          className="absolute top-0 inset-x-0 px-6 pt-6 flex items-center gap-3"
+          style={{ paddingTop: 'calc(1.5rem + env(safe-area-inset-top, 0px))' }}
+        >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo.png" alt="BitaFly" className="size-12 object-contain brightness-0 invert drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)]" />
           <span className="font-brand italic text-white text-3xl font-extrabold tracking-tight drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)]">BitaFly</span>

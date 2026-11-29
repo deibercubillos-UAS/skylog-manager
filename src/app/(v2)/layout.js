@@ -526,7 +526,10 @@ export default function V2Layout({ children }) {
 
       {/* ── CONTENIDO PRINCIPAL ──────────────────────────────────────────── */}
       <main className={`flex-1 flex flex-col overflow-hidden min-h-0 transition-all duration-300 ${isSidebarOpen ? 'lg:ml-64' : 'lg:ml-0'}`}>
-        <header className="h-14 lg:h-16 bg-white border-b border-navy-100 flex items-center justify-between px-3 md:px-6 lg:px-8 shrink-0 sticky top-0 z-[100]">
+        <header
+          className="min-h-[3.5rem] lg:min-h-[4rem] bg-white border-b border-navy-100 flex items-center justify-between px-3 md:px-6 lg:px-8 shrink-0 sticky top-0 z-[100]"
+          style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
+        >
           <div className="flex items-center gap-2 md:gap-3 overflow-hidden">
             <button
               type="button"

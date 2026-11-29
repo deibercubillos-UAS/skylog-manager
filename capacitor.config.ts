@@ -17,6 +17,15 @@ const config: CapacitorConfig = {
   android: {
     allowMixedContent: false,
   },
+  ios: {
+    // Marca el user-agent del WKWebView para que la web sepa que corre dentro de la
+    // app nativa (igual que Android agrega "BitaFlyPlay"). Incluye el token "BitaFlyPlay"
+    // para reutilizar la lógica de "app de tienda sin pagos in-app" (Apple, como Google Play,
+    // exige su propio sistema de cobro; aquí los pagos son solo web) y "BitaFlyiOS" para
+    // poder distinguir la plataforma en el futuro. Activa la redirección de arranque
+    // (/inicio o /bienvenida) en vez del home de marketing.
+    appendUserAgent: 'BitaFlyPlay BitaFlyiOS',
+  },
   plugins: {
     // Splash nativo (logo BitaFly sobre blanco, ya en res/drawable-*/splash.png).
     // Se mantiene visible mientras el WebView carga bitafly.com y la redirección

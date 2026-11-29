@@ -127,7 +127,7 @@ details[open] summary{margin-bottom:10px}
 
 <script>
 /* ===== Núcleo: formato, cálculo y generación de PDF (formato "Propuesta comercial") ===== */
-const BIT = { name: "Bitafly S.A.S.", tag: "GESTIÓN UAS · RAC 100", nit: "1.030.663.687", tel: "+57 321 356 9836", mail: "soporte@bitafly.com", web: "bitafly.com" };
+const BIT = { name: "Bitafly S.A.S.", tag: "GESTIÓN UAS · RAC 100", nit: "902.091.055", tel: "+57 321 356 9836", mail: "soporte@bitafly.com", web: "www.bitafly.com", webUrl: "https://www.bitafly.com" };
 const fmtCOP = n => "$ " + Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 const parseNum = s => { const d = String(s == null ? "" : s).replace(/[^\d]/g, ""); return d ? parseInt(d, 10) : 0; };
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
@@ -182,7 +182,8 @@ function buildPdf(jsPDF, D, logo) {
   T("NIT " + BIT.nit, W - M, 44, { s: 7.5, a: "right" });
   T(BIT.tel, W - M, 56, { s: 7.5, a: "right" });
   T(BIT.mail, W - M, 68, { b: 1, s: 7.5, c: C.navy, a: "right" });
-  T(BIT.web, W - M, 80, { s: 7.5, a: "right" });
+  T(BIT.web, W - M, 80, { b: 1, s: 7.5, c: C.orange, a: "right" });
+  try { doc.setFont("helvetica", "bold"); doc.setFontSize(7.5); const _ww = doc.getTextWidth(BIT.web); doc.link(W - M - _ww, 72, _ww, 11, { url: BIT.webUrl }); } catch (e) { /* enlace opcional */ }
 
   /* --- Título --- */
   let y = 132;

@@ -440,25 +440,28 @@ renderItems();refresh();
   }
 
   // Al descargar: asigna el número definitivo y guarda el cliente, luego genera el PDF.
-  $("#dl").onclick=async function(){
+  $("#dl").onclick=function(){
     const D=getData(),R=calc(D.items,D.rate);
     if(!D.client.name.trim()){toast("Escribe el nombre del cliente.");return}
     if(!R.rows.length){toast("Agrega al menos un producto con cantidad y valor.");return}
     if(!window.jspdf){toast("No cargó el generador de PDF. Recarga la página.");return}
-    const btn=$("#dl"); btn.disabled=true;
+    // 1) Generar y descargar el PDF DE INMEDIATO (mismo gesto del usuario; si se
+    //    hace tras un await, el navegador bloquea la descarga).
     try{
-      const resp=await fetch('/api/cotizaciones',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({organizationId:org,
-          cliente:{nombre:D.client.name,documento:D.client.doc,contacto:D.client.contact,ciudad:D.client.city,telefono:D.client.phone,direccion:D.client.addr,correo:D.client.email},
-          total:R.total, detalle:D.items})});
-      if(resp.ok){ const j=await resp.json(); if(j&&j.numero){ S.num=j.numero; if(numInput) numInput.value=j.numero; } }
-      else { toast("No se pudo numerar/guardar; se descarga con número provisional."); }
       const doc=buildPdf(window.jspdf.jsPDF,getData(),LOGO);
       doc.save("Cotizacion_"+slug(S.num)+"_"+slug(D.client.name).slice(0,30)+".pdf");
       toast("PDF descargado");
+    }catch(e){ toast("No se pudo generar el PDF."); return; }
+    // 2) Después, registrar en el servidor (cliente + número) y preparar el siguiente.
+    (async function(){
+      try{
+        await fetch('/api/cotizaciones',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({organizationId:org,
+            cliente:{nombre:D.client.name,documento:D.client.doc,contacto:D.client.contact,ciudad:D.client.city,telefono:D.client.phone,direccion:D.client.addr,correo:D.client.email},
+            total:R.total, detalle:D.items})});
+      }catch(e){}
       await nextNumber(); await loadClients();
-    }catch(e){ toast("No se pudo generar el PDF."); }
-    finally{ btn.disabled=false; }
+    })();
   };
   // Nueva: limpia el formulario y pide al servidor el siguiente número.
   $("#newq").onclick=function(){

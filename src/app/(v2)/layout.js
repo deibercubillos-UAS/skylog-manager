@@ -369,6 +369,10 @@ export default function V2Layout({ children }) {
     router.push(`/reportar/${link.token}`);
   }
 
+  // Cotizaciones: pantalla completa, sin el shell del app (barra lateral/superior).
+  // Se ve como una herramienta aparte (estilo Siigo). Acceso solo por URL.
+  if (pathname === '/cotizaciones') return children;
+
   return (
     <div className="flex h-screen bg-[#f8f6f6] font-sans overflow-hidden text-left">
       <OnboardingTour />

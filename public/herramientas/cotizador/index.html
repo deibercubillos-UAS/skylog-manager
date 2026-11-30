@@ -428,13 +428,23 @@ renderItems();refresh();
    llamar a las APIs con la sesión del usuario. Si no hay sesión/organización,
    el cotizador sigue funcionando con numeración local. */
 (async function(){
+  // El org llega primero por la URL (?org=…), que el padre resuelve con el contexto
+  // de sesión ya cacheado del shell. Es la fuente fiable en cualquier WebView: ya no
+  // dependemos de que el propio fetch del iframe gane la carrera al cargar.
   let org=null;
-  try{
-    const ctx=await fetch('/api/duty/context',{credentials:'same-origin'}).then(r=>r.ok?r.json():null);
-    try{ org=sessionStorage.getItem('bitafly_v2_org'); }catch(e){}
-    const orgs=(ctx&&ctx.organizations)||[];
-    if(!org||!orgs.some(o=>o.id===org)) org=(orgs[0]&&orgs[0].id)||null;
-  }catch(e){}
+  try{ org=new URLSearchParams(location.search).get('org')||null; }catch(e){}
+  if(!org){
+    // Respaldo: resolver aquí (con un reintento) si no vino por la URL.
+    for(let intento=0; intento<2 && !org; intento++){
+      if(intento) await new Promise(r=>setTimeout(r,600));
+      try{
+        const ctx=await fetch('/api/duty/context',{credentials:'same-origin'}).then(r=>r.ok?r.json():null);
+        try{ org=sessionStorage.getItem('bitafly_v2_org'); }catch(e){}
+        const orgs=(ctx&&ctx.organizations)||[];
+        if(!org||!orgs.some(o=>o.id===org)) org=(orgs[0]&&orgs[0].id)||null;
+      }catch(e){}
+    }
+  }
   if(!org) return; // sin organización: numeración local (comportamiento original)
 
   const escH=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));

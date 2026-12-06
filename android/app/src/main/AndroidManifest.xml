@@ -26,7 +26,10 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="bitafly.com" />
-                <data android:scheme="https" android:host="www.bitafly.com" />
+                <!-- www.bitafly.com se omite a propósito: redirige (307) al apex y la
+                     verificación de App Links de Android NO sigue redirecciones
+                     (ERROR_CODE_REDIRECT), así que marcaba el dominio como fallido.
+                     Todos los enlaces canónicos usan el apex bitafly.com. -->
             </intent-filter>
 
             <!-- "Compartir" logs DJI: BitaFly aparece en el menú Compartir del gestor de

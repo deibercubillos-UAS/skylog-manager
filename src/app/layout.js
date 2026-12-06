@@ -5,6 +5,7 @@ import { Analytics } from '@vercel/analytics/next';
 import Script from 'next/script';
 import AttributionTracker from '@/components/AttributionTracker';
 import CookieConsentManager from '@/components/legal/CookieConsentManager';
+import AppDownloadBanner from '@/components/bitafly/AppDownloadBanner';
 
 const publicSans = Public_Sans({
   subsets: ["latin"],
@@ -311,6 +312,9 @@ export default function RootLayout({ children }) {
         <AttributionTracker />
 
         {children}
+
+        {/* Aviso de descarga de la app (solo navegador móvil, fuera de la app) */}
+        <AppDownloadBanner />
 
         {/* Material Symbols: auto-alojado y precargado en <head> (ver arriba) */}
 

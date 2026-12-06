@@ -4,6 +4,7 @@
 
 import Image from 'next/image';
 import { LEGAL_PAGES } from '@/lib/legalPages';
+import AppStoreBadges from '@/components/bitafly/AppStoreBadges';
 
 const FOOTER_COLUMNS = [
   {
@@ -99,6 +100,8 @@ export default function PublicFooter({ brandDesc = 'Bitácora digital RAC 100 pa
               </a>
             ))}
           </div>
+          <p className="text-[11px] font-bold uppercase tracking-widest text-white mt-6 mb-2">Descarga la app</p>
+          <AppStoreBadges />
         </div>
         {FOOTER_COLUMNS.map((col) => (
           <div key={col.heading}>

@@ -1,17 +1,17 @@
 name: cron-keepalive
 
-# NOTA (2026-12-07): el trigger `schedule` provocaba un startup_failure de GitHub en
-# CADA push (correo de fallo), y en el historial NUNCA hubo un run programado exitoso:
-# el cron */5 jamás llegó a correr. Por eso se deja SOLO ejecución manual y el ping
-# recurrente real se traslada a un monitor externo (cron-job.org / UptimeRobot), que
-# además es más fiable que el schedule de GitHub (retrasa u omite los */5).
+# NOTA (2026-12-07): este workflow causaba un startup_failure de GitHub en CADA push
+# (correo de fallo) y NUNCA produjo un run programado exitoso. Causa raíz: referenciaba
+# ${{ secrets.CRON_SECRET }}, un secreto que NO existe en el repo (gh secret list vacío),
+# y GitHub lo marca como "workflow file issue". Se quita esa referencia.
 #
-# Monitor externo a configurar (cada 5 min):
+# El ping recurrente real (cada 5 min) se traslada a un monitor externo —más fiable que
+# el schedule de GitHub, que retrasa u omite los */5—:
 #   GET https://bitafly.com/api/health
 #   GET https://bitafly.com/api/cron/mission-reminders
-#       con cabecera:  Authorization: Bearer <CRON_SECRET>
+#       con cabecera:  Authorization: Bearer <CRON_SECRET>   (el valor está en Vercel)
 #
-# Este workflow queda para disparar el ping a mano desde la pestaña Actions si hace falta.
+# Este workflow queda solo para disparar el health a mano desde la pestaña Actions.
 on:
   workflow_dispatch:
 
@@ -21,8 +21,3 @@ jobs:
     steps:
       - name: Keepalive health
         run: curl -fsS -m 30 --retry 2 https://bitafly.com/api/health || true
-      - name: Recordatorios de mision
-        if: always()
-        env:
-          CRON_SECRET: ${{ secrets.CRON_SECRET }}
-        run: curl -fsS -m 30 --retry 2 -H "Authorization: Bearer ${CRON_SECRET}" https://bitafly.com/api/cron/mission-reminders || true

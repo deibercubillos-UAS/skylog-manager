@@ -1,25 +1,12 @@
 name: cron-keepalive
 
-# Tareas recurrentes cada 5 minutos (gratis en GitHub Actions), NO como cron de Vercel
-# (plan Hobby solo admite crons diarios; un cron */5 rompe el deploy).
-#  - ping a /api/health: evita el arranque en frio de la funcion y de Supabase.
-#  - /api/cron/mission-reminders: recordatorio de vuelo al PIC ~15 min antes.
-# Requiere el secreto de repositorio CRON_SECRET (Settings > Secrets > Actions),
-# el mismo valor del env de Vercel. Solo corre por schedule o a mano: nunca en push.
-
-"on":
-  schedule:
-    - cron: "*/5 * * * *"
+# Diagnóstico mínimo: solo ejecución manual, un paso trivial. Si esto arranca bien,
+# el YAML y el registro están sanos y se puede volver a agregar schedule + los curl.
+on:
   workflow_dispatch:
 
 jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
-      - name: Keepalive health
-        run: curl -fsS -m 30 --retry 2 https://bitafly.com/api/health || true
-      - name: Recordatorios de mision
-        if: always()
-        env:
-          CRON_SECRET: ${{ secrets.CRON_SECRET }}
-        run: curl -fsS -m 30 --retry 2 -H "Authorization: Bearer ${CRON_SECRET}" https://bitafly.com/api/cron/mission-reminders || true
+      - run: echo "keepalive ok"

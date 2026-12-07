@@ -381,6 +381,7 @@ export default function V2Layout({ children }) {
         className={`fixed inset-y-0 left-0 z-[250] w-64 bg-gradient-to-b from-navy via-navy to-[#0f1420] text-white flex flex-col transition-transform duration-300 ease-in-out border-r border-white/5 ${
           isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
+        style={{ paddingTop: 'env(safe-area-inset-top, 0px)', paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
       >
         <Link prefetch={false} href="/inicio" className="flex items-center gap-3 px-5 py-4 border-b border-white/5 shrink-0 hover:bg-white/5 transition-colors group">
           {currentOrg?.logoUrl ? (

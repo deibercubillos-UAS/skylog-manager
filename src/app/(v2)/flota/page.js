@@ -55,6 +55,17 @@ const STATUS_META = {
   fuera_de_servicio: { label: 'Fuera de servicio', tone: 'bg-navy-100 text-navy-500 border-navy-200' },
 };
 
+// Estado con punto de color + texto (no depende solo del color: accesible).
+function StatusChip({ status }) {
+  const m = STATUS_META[status];
+  return (
+    <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold border ${m.tone}`}>
+      <span className="size-1.5 rounded-full bg-current opacity-70" />
+      {m.label}
+    </span>
+  );
+}
+
 // Fase 3 — Documento de propiedad (100.535(1)): tipo de tenencia + un
 // archivo real (PDF/imagen) subido al bucket privado `documents`. Sin
 // tabla `documents` genérica todavía en V2 — la ruta vive directo en
@@ -297,6 +308,69 @@ export default function FlotaPage() {
     }
   }
 
+  // Panel de edición de una aeronave. Se reutiliza en la tabla (escritorio) y en las tarjetas (móvil).
+  function editPanel(a) {
+    return (
+      <>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-4">
+          <Field label="Número de serie" value={editForm.serialNumber} onChange={(e) => setEditForm((f) => ({ ...f, serialNumber: e.target.value }))} />
+          <Field label="N.º RUAS" value={editForm.ruasNumber} onChange={(e) => setEditForm((f) => ({ ...f, ruasNumber: e.target.value }))} />
+          <Field label="Firmware" value={editForm.firmwareVersion} onChange={(e) => setEditForm((f) => ({ ...f, firmwareVersion: e.target.value }))} />
+          <Field type="number" step="any" min="0" label="Peso real (kg)" value={editForm.actualWeightKg} onChange={(e) => setEditForm((f) => ({ ...f, actualWeightKg: e.target.value }))} />
+          <IconSelectField icon="flag" label="Estado" value={editForm.operationalStatus} onChange={(e) => setEditForm((f) => ({ ...f, operationalStatus: e.target.value }))}>
+            {STATUSES.map((s) => (
+              <option key={s.key} value={s.key}>{s.label}</option>
+            ))}
+          </IconSelectField>
+        </div>
+
+        <div className="mt-1 mb-2">
+          <DocumentSlot label="Foto de la aeronave" prominent endpoint={`/api/flota/aircraft/${a.id}/image`} has={a.has_image} canUpload={isManager} onChanged={() => loadAircraft(organizationId)} />
+        </div>
+
+        <p className="text-xs font-black uppercase text-navy-300 tracking-widest mt-2 mb-2">Documento de propiedad — 100.535(1)</p>
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-x-4 items-end">
+          <IconSelectField icon="assignment" label="Tipo de tenencia" value={editForm.ownershipType} onChange={(e) => setEditForm((f) => ({ ...f, ownershipType: e.target.value }))}>
+            <option value="">Sin especificar</option>
+            {OWNERSHIP_TYPES.map((t) => (
+              <option key={t.key} value={t.key}>{t.label}</option>
+            ))}
+          </IconSelectField>
+          <Field
+            label="Referencia (contrato, factura…)"
+            value={editForm.ownershipReference}
+            onChange={(e) => setEditForm((f) => ({ ...f, ownershipReference: e.target.value }))}
+          />
+          <label className="mb-3 flex items-center justify-center gap-1.5 text-xs font-bold uppercase tracking-wide text-primary-700 bg-primary-50 border border-primary-100 rounded-lg px-3 py-2 cursor-pointer hover:bg-primary-100 transition-colors">
+            <span className="material-symbols-outlined text-base">upload_file</span>
+            {a.ownership_document_path ? 'Reemplazar archivo' : 'Subir archivo'}
+            <input
+              type="file"
+              accept=".pdf,image/png,image/jpeg,image/webp"
+              className="hidden"
+              onChange={(e) => handleUploadOwnershipDocument(a.id, e.target.files?.[0])}
+            />
+          </label>
+          {a.ownership_document_path && (
+            <a
+              href={`/api/flota/aircraft/${a.id}/ownership-document`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mb-3 flex items-center justify-center gap-1.5 text-xs font-bold text-navy-500 hover:text-navy-700"
+            >
+              <span className="material-symbols-outlined text-base">description</span>
+              Ver documento cargado
+            </a>
+          )}
+        </div>
+
+        <Button type="button" onClick={() => handleSaveEdit(a.id)} disabled={busy} className="mt-1">
+          {busy ? 'Guardando…' : 'Guardar cambios'}
+        </Button>
+      </>
+    );
+  }
+
   if (loading) {
     return (
       <div className="h-full flex items-center justify-center py-24">
@@ -472,147 +546,154 @@ export default function FlotaPage() {
         </form>
       )}
 
-      <div className="bg-white rounded-[2rem] border border-navy-100 shadow-sm hover:shadow-md transition-shadow overflow-hidden">
+      {/* Escritorio: tabla. Móvil: tarjetas apiladas (sin scroll horizontal). */}
+      <div className="hidden md:block bg-white rounded-[2rem] border border-navy-100 shadow-sm hover:shadow-md transition-shadow overflow-hidden">
         <div className="px-6 py-3.5 border-b border-navy-50 bg-navy-50/30">
           <h3 className="font-black text-xs uppercase text-navy-300 tracking-widest">Flota</h3>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left">
-            <thead>
-              <tr className="bg-navy-50/50 text-xs font-black text-navy-300 uppercase tracking-widest">
-                <th className="px-6 py-2.5">Modelo</th>
-                <th className="px-6 py-2.5">Serie</th>
-                <th className="px-6 py-2.5">RUAS</th>
-                <th className="px-6 py-2.5">Horas</th>
-                <th className="px-6 py-2.5">Estado</th>
-                {isManager && <th className="px-6 py-2.5 text-right">Acción</th>}
+        <table className="w-full text-left">
+          <thead>
+            <tr className="bg-navy-50/50 text-xs font-black text-navy-300 uppercase tracking-widest">
+              <th className="px-6 py-2.5">Modelo</th>
+              <th className="px-6 py-2.5">Serie</th>
+              <th className="px-6 py-2.5">RUAS</th>
+              <th className="px-6 py-2.5">Horas</th>
+              <th className="px-6 py-2.5">Estado</th>
+              {isManager && <th className="px-6 py-2.5 text-right">Acción</th>}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-navy-50">
+            {aircraft.length === 0 ? (
+              <tr>
+                <td colSpan={isManager ? 6 : 5} className="py-12 text-center opacity-40">
+                  <span className="material-symbols-outlined text-5xl text-navy-300 mb-3 block">flight</span>
+                  <p className="text-xs font-black uppercase tracking-widest text-navy-500">Sin aeronaves registradas todavía</p>
+                </td>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-navy-50">
-              {aircraft.length === 0 ? (
-                <tr>
-                  <td colSpan={isManager ? 6 : 5} className="py-12 text-center opacity-40 max-md:[&>*]:sticky max-md:[&>*]:left-0 max-md:[&>*]:w-[calc(100vw-5rem)] max-md:[&>*]:whitespace-normal">
-                    <span className="material-symbols-outlined text-5xl text-navy-300 mb-3 block">flight</span>
-                    <p className="text-xs font-black uppercase tracking-widest text-navy-500">Sin aeronaves registradas todavía</p>
-                  </td>
-                </tr>
-              ) : (
-                aircraft.map((a) => {
-                  const isEditing = editingId === a.id;
-                  const isOut = a.operational_status === 'fuera_de_servicio';
-                  return (
-                    <Fragment key={a.id}>
-                      <tr className={`hover:bg-navy-50/40 transition-colors ${isOut ? 'opacity-60' : ''}`}>
-                        <td className="px-6 py-2.5 text-xs font-bold text-navy whitespace-nowrap">
-                          {a.model?.brand} {a.model?.model}
-                        </td>
-                        <td className="px-6 py-2.5 text-xs font-semibold text-navy-500 font-mono whitespace-nowrap">{a.serial_number}</td>
-                        <td className="px-6 py-2.5 text-xs font-semibold text-navy-500 whitespace-nowrap">{a.ruas_number || '—'}</td>
-                        <td className="px-6 py-2.5 text-xs font-black text-navy-700 tabular-nums whitespace-nowrap">{Number(a.total_hours).toFixed(1)}h</td>
-                        <td className="px-6 py-2.5 whitespace-nowrap">
-                          <span className={`px-2.5 py-0.5 rounded-full text-xs font-black uppercase border ${STATUS_META[a.operational_status].tone}`}>
-                            {STATUS_META[a.operational_status].label}
-                          </span>
-                        </td>
-                        {isManager && (
-                          <td className="px-6 py-2.5 text-right whitespace-nowrap space-x-2">
+            ) : (
+              aircraft.map((a) => {
+                const isEditing = editingId === a.id;
+                const isOut = a.operational_status === 'fuera_de_servicio';
+                return (
+                  <Fragment key={a.id}>
+                    <tr className={`hover:bg-navy-50/40 transition-colors ${isOut ? 'opacity-60' : ''}`}>
+                      <td className="px-6 py-2.5 text-xs font-bold text-navy whitespace-nowrap">
+                        {a.model?.brand} {a.model?.model}
+                      </td>
+                      <td className="px-6 py-2.5 text-xs font-semibold text-navy-500 font-mono whitespace-nowrap">{a.serial_number}</td>
+                      <td className="px-6 py-2.5 text-xs font-semibold text-navy-500 whitespace-nowrap">{a.ruas_number || '—'}</td>
+                      <td className="px-6 py-2.5 text-xs font-black text-navy-700 tabular-nums whitespace-nowrap">{Number(a.total_hours).toFixed(1)}h</td>
+                      <td className="px-6 py-2.5 whitespace-nowrap">
+                        <StatusChip status={a.operational_status} />
+                      </td>
+                      {isManager && (
+                        <td className="px-6 py-2.5 text-right whitespace-nowrap space-x-2">
+                          <button
+                            type="button"
+                            onClick={() => (isEditing ? setEditingId(null) : startEdit(a))}
+                            className="text-xs font-bold text-primary-600 hover:text-primary-700"
+                          >
+                            {isEditing ? 'Cancelar' : 'Editar'}
+                          </button>
+                          {!isOut ? (
                             <button
                               type="button"
-                              onClick={() => (isEditing ? setEditingId(null) : startEdit(a))}
-                              className="text-xs font-bold text-primary-600 hover:text-primary-700"
+                              disabled={busy}
+                              onClick={() => handleSetStatus(a, 'fuera_de_servicio')}
+                              className="text-xs font-bold text-navy-400 hover:text-red-600"
                             >
-                              {isEditing ? 'Cancelar' : 'Editar'}
+                              Fuera de servicio
                             </button>
-                            {!isOut ? (
-                              <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() => handleSetStatus(a, 'fuera_de_servicio')}
-                                className="text-xs font-bold text-navy-400 hover:text-red-600"
-                              >
-                                Fuera de servicio
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() => handleSetStatus(a, 'disponible')}
-                                className="text-xs font-bold text-navy-400 hover:text-emerald-600"
-                              >
-                                Reactivar
-                              </button>
-                            )}
-                          </td>
-                        )}
-                      </tr>
-                      {isEditing && (
-                        <tr>
-                          <td colSpan={6} className="px-6 py-4 bg-navy-50/30">
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-4">
-                              <Field label="Número de serie" value={editForm.serialNumber} onChange={(e) => setEditForm((f) => ({ ...f, serialNumber: e.target.value }))} />
-                              <Field label="N.º RUAS" value={editForm.ruasNumber} onChange={(e) => setEditForm((f) => ({ ...f, ruasNumber: e.target.value }))} />
-                              <Field label="Firmware" value={editForm.firmwareVersion} onChange={(e) => setEditForm((f) => ({ ...f, firmwareVersion: e.target.value }))} />
-                              <Field type="number" step="any" min="0" label="Peso real (kg)" value={editForm.actualWeightKg} onChange={(e) => setEditForm((f) => ({ ...f, actualWeightKg: e.target.value }))} />
-                              <IconSelectField icon="flag" label="Estado" value={editForm.operationalStatus} onChange={(e) => setEditForm((f) => ({ ...f, operationalStatus: e.target.value }))}>
-                                {STATUSES.map((s) => (
-                                  <option key={s.key} value={s.key}>{s.label}</option>
-                                ))}
-                              </IconSelectField>
-                            </div>
-
-                            <div className="mt-1 mb-2">
-                              <DocumentSlot label="Foto de la aeronave" prominent endpoint={`/api/flota/aircraft/${a.id}/image`} has={a.has_image} canUpload={isManager} onChanged={() => loadAircraft(organizationId)} />
-                            </div>
-
-                            <p className="text-xs font-black uppercase text-navy-300 tracking-widest mt-2 mb-2">Documento de propiedad — 100.535(1)</p>
-                            <div className="grid grid-cols-1 sm:grid-cols-4 gap-x-4 items-end">
-                              <IconSelectField icon="assignment" label="Tipo de tenencia" value={editForm.ownershipType} onChange={(e) => setEditForm((f) => ({ ...f, ownershipType: e.target.value }))}>
-                                <option value="">Sin especificar</option>
-                                {OWNERSHIP_TYPES.map((t) => (
-                                  <option key={t.key} value={t.key}>{t.label}</option>
-                                ))}
-                              </IconSelectField>
-                              <Field
-                                label="Referencia (contrato, factura…)"
-                                value={editForm.ownershipReference}
-                                onChange={(e) => setEditForm((f) => ({ ...f, ownershipReference: e.target.value }))}
-                              />
-                              <label className="mb-3 flex items-center justify-center gap-1.5 text-xs font-bold uppercase tracking-wide text-primary-700 bg-primary-50 border border-primary-100 rounded-lg px-3 py-2 cursor-pointer hover:bg-primary-100 transition-colors">
-                                <span className="material-symbols-outlined text-base">upload_file</span>
-                                {a.ownership_document_path ? 'Reemplazar archivo' : 'Subir archivo'}
-                                <input
-                                  type="file"
-                                  accept=".pdf,image/png,image/jpeg,image/webp"
-                                  className="hidden"
-                                  onChange={(e) => handleUploadOwnershipDocument(a.id, e.target.files?.[0])}
-                                />
-                              </label>
-                              {a.ownership_document_path && (
-                                <a
-                                  href={`/api/flota/aircraft/${a.id}/ownership-document`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="mb-3 flex items-center justify-center gap-1.5 text-xs font-bold text-navy-500 hover:text-navy-700"
-                                >
-                                  <span className="material-symbols-outlined text-base">description</span>
-                                  Ver documento cargado
-                                </a>
-                              )}
-                            </div>
-
-                            <Button type="button" onClick={() => handleSaveEdit(a.id)} disabled={busy} className="mt-1">
-                              {busy ? 'Guardando…' : 'Guardar cambios'}
-                            </Button>
-                          </td>
-                        </tr>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => handleSetStatus(a, 'disponible')}
+                              className="text-xs font-bold text-navy-400 hover:text-emerald-600"
+                            >
+                              Reactivar
+                            </button>
+                          )}
+                        </td>
                       )}
-                    </Fragment>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+                    </tr>
+                    {isEditing && (
+                      <tr>
+                        <td colSpan={6} className="px-6 py-4 bg-navy-50/30">{editPanel(a)}</td>
+                      </tr>
+                    )}
+                  </Fragment>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Móvil: una tarjeta por aeronave, con la acción a la vista */}
+      <div className="md:hidden space-y-3">
+        {aircraft.length === 0 ? (
+          <div className="bg-white rounded-2xl border border-navy-100 shadow-sm py-12 text-center opacity-40">
+            <span className="material-symbols-outlined text-5xl text-navy-300 mb-3 block">flight</span>
+            <p className="text-xs font-black uppercase tracking-widest text-navy-500">Sin aeronaves registradas todavía</p>
+          </div>
+        ) : (
+          aircraft.map((a) => {
+            const isEditing = editingId === a.id;
+            const isOut = a.operational_status === 'fuera_de_servicio';
+            return (
+              <div key={a.id} className={`bg-white rounded-2xl border border-navy-100 shadow-sm overflow-hidden ${isOut ? 'opacity-60' : ''}`}>
+                <div className="p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-navy truncate">{a.model?.brand} {a.model?.model}</p>
+                      <p className="text-xs font-semibold text-navy-400 font-mono truncate mt-0.5">{a.serial_number}</p>
+                    </div>
+                    <StatusChip status={a.operational_status} />
+                  </div>
+                  <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-navy-500">
+                    <span><span className="text-navy-300">RUAS</span> {a.ruas_number || '—'}</span>
+                    <span className="font-black text-navy-700 tabular-nums"><span className="font-semibold text-navy-300">Horas</span> {Number(a.total_hours).toFixed(1)}h</span>
+                  </div>
+                  {isManager && (
+                    <div className="mt-3 pt-3 border-t border-navy-50 flex items-center gap-4">
+                      <button
+                        type="button"
+                        onClick={() => (isEditing ? setEditingId(null) : startEdit(a))}
+                        className="inline-flex items-center gap-1 text-xs font-bold text-primary-600 min-h-[40px]"
+                      >
+                        <span className="material-symbols-outlined text-base">{isEditing ? 'close' : 'edit'}</span>
+                        {isEditing ? 'Cancelar' : 'Editar'}
+                      </button>
+                      {!isOut ? (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => handleSetStatus(a, 'fuera_de_servicio')}
+                          className="inline-flex items-center gap-1 text-xs font-bold text-navy-400 min-h-[40px]"
+                        >
+                          <span className="material-symbols-outlined text-base">block</span>
+                          Fuera de servicio
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => handleSetStatus(a, 'disponible')}
+                          className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600 min-h-[40px]"
+                        >
+                          <span className="material-symbols-outlined text-base">restart_alt</span>
+                          Reactivar
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+                {isEditing && <div className="px-4 pb-4 pt-3 border-t border-navy-50 bg-navy-50/30">{editPanel(a)}</div>}
+              </div>
+            );
+          })
+        )}
       </div>
 
       <SectionCard icon="description" tile="bg-violet-500 text-white" wash="from-violet-50 to-white" title="Fichas técnicas de los modelos" description="Apéndice 1 Parte B del RAC 100: un dato por modelo, no por unidad">

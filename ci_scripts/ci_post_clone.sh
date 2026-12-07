@@ -10,9 +10,16 @@ set -e
 # Node no viene preinstalado en el entorno de Xcode Cloud: se instala por Homebrew.
 brew install node@22
 export PATH="$(brew --prefix node@22)/bin:$PATH"
+node --version
+npm --version
 
-cd "$CI_PRIMARY_REPOSITORY_PATH"
+# Ubícate en la raíz del repositorio (CI_PRIMARY_REPOSITORY_PATH lo define Xcode Cloud;
+# si no estuviera, sube dos niveles desde ios/App/ci_scripts).
+cd "${CI_PRIMARY_REPOSITORY_PATH:-$(cd "$(dirname "$0")/../.." && pwd)}"
 
-# Dependencias exactas del lockfile y sincronización del proyecto iOS con los plugins.
+# Lo crítico: crear node_modules con las versiones exactas del lockfile.
 npm ci
-npx cap sync ios
+
+# Sincroniza el proyecto iOS con los plugins instalados. No debe tumbar el build si
+# falla (el proyecto ya está versionado); lo esencial ya quedó con npm ci.
+npx cap sync ios || echo "cap sync fallo (no critico): node_modules ya esta instalado"

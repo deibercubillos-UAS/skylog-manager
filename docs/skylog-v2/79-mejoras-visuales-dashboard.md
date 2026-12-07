@@ -33,14 +33,19 @@ decidió (6-dic-2026) **mantener el home como está**. Este documento es solo de
 | **Proveedores** | `/proveedores` | ✅ Hecho | card-based; punto de color en el chip activo/inactivo (el detalle de auditorías no tiene chips/tablas) |
 | **AeroCivil** | `/aerocivil` | ✅ Hecho | card-based; punto de color en los chips del checklist del expediente, estado por zona y "Firmado" |
 | **Cotizaciones** | `/cotizaciones` | ✅ Hecho | iframe full-screen a la herramienta autónoma (diseño aprobado con membrete BitaFly); nada que reestilizar en React |
-| **Organización / Perfil / Suscripción / Admin** | varias | ⬜ Pendiente | — |
+| **Organización** | `/organizacion/*` | ✅ Hecho | registro de acciones e informe de importación → tarjetas en móvil (tabla solo en escritorio); punto de color en los chips de acción (creación/edición/eliminación) |
+| **Perfil** | `/perfil` | ✅ Hecho | ya card-based; punto de color en el chip de 2FA «Activada» (los chips de rol se dejan como etiqueta de identidad) |
+| **Suscripción** | `/suscripcion` | ✅ Hecho | historial de pagos → tarjetas en móvil (tabla solo en escritorio); la página ya era card-based |
+| **Admin** | `/admin/*` | ✅ Hecho | plataforma (estado de suscripción, «sin cuenta», release «vigente») y socios (estado del socio) con punto de color; comisiones ya era card con acciones visibles |
 
 ## Orden propuesto
 1. Flota & Equipo (flota, equipo, mantenimiento, baterías, tripulación) ← **✅ completo**
 2. Reportes ← **✅ completo**
 3. SMS (resto) ← **✅ completo**
 4. Documentación (capacitación, listas, manuales, pólizas, proveedores, aerocivil, cotizaciones) ← **✅ completo**
-5. Organización / Perfil / Suscripción / Admin ← **siguiente**
+5. Organización / Perfil / Suscripción / Admin ← **✅ completo**
+
+**Pasada visual del dashboard COMPLETA** (todos los grupos ✅). Patrón aplicado: identidad BitaFly, tarjetas en móvil donde había tablas, chips de estado con punto de color, acciones a la vista; sin inventar datos (V1) ni tocar la lógica.
 
 ## Mejoras funcionales recientes (no visuales, para referencia)
 - `/plataforma` (superadmin): al expandir una organización se listan sus cuentas inscritas

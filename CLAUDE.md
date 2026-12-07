@@ -7,6 +7,7 @@ Plataforma SaaS de operaciones con drones para Colombia (RAC 100 / RAC 219 SMS /
 
 - `docs/skylog-v2/00-INDICE.md` — **índice maestro**: normativa, diseño, decisiones (`51-bitacora.md`), matriz de permisos (`70-matriz-de-permisos.md`).
   Todo documento nuevo se registra ahí; ningún `.md` pasa de 500 líneas (regla D1 de `01-reglas.md`).
+- `02-reglas-de-oro.md` — **las 40 reglas que nunca se rompen**, en una página (resumen; el detalle manda).
 - `01-reglas.md` — reglas de trabajo vigentes (veracidad V1–V5, datos E1–E6, SMS S1–S4, configurabilidad C1–C5, verificación Q1–Q4).
   Las reglas R1–R6 («producción intocable», sin merge a `main`) eran de la etapa de construcción y **ya no aplican**: ahora `main` es producción.
 

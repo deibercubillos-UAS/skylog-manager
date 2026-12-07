@@ -244,8 +244,9 @@ export default function ProveedoresPage() {
                   <button
                     type="button"
                     onClick={() => handleToggleActive(s)}
-                    className={`text-xs font-semibold px-2.5 py-1 rounded-full ${s.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-navy-50 text-navy-400'}`}
+                    className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full ${s.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-navy-50 text-navy-400'}`}
                   >
+                    <span className={`w-1.5 h-1.5 rounded-full ${s.is_active ? 'bg-emerald-500' : 'bg-navy-300'}`} />
                     {s.is_active ? 'Activo' : 'Inactivo'}
                   </button>
                   <button type="button" onClick={() => handleSupplierDelete(s.id)} title="Eliminar" className="w-8 h-8 flex items-center justify-center rounded-full text-red-500 hover:bg-red-50">

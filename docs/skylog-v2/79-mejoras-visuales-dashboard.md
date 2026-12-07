@@ -24,7 +24,7 @@ decidió (6-dic-2026) **mantener el home como está**. Este documento es solo de
 | **Flota & Equipo — Equipo** | `/flota/equipo` | ✅ Hecho | tarjetas en móvil, chip «Sin existencias» (`1a35e2b3`) |
 | **Flota & Equipo — Mantenimiento** | `/flota/mantenimiento` | ✅ Hecho | chips de estado con punto de color; tarjetas en móvil para «Vencimientos por aeronave» y «Eventos inesperados»; las tablas de log y de tareas del programa quedan con scroll propio (de escritorio) (`e4751c04`, siguiente) |
 | **Flota & Equipo — Baterías** | `/flota/baterias` | ✅ Hecho | tarjetas en móvil para Baterías y Componentes, chips de estado con punto de color, panel de edición de componente reutilizable (siguiente commit) |
-| **Flota & Equipo — Tripulación** | `/flota/tripulacion` | ⬜ Pendiente | — |
+| **Flota & Equipo — Tripulación** | `/flota/tripulacion` | ✅ Hecho | tarjetas en móvil, chip de certificado médico con punto de color, panel de edición reutilizable (siguiente commit) |
 | **Reportes** | `/reportes` | ⬜ Pendiente | — |
 | **Capacitación** | `/capacitacion` | ⬜ Pendiente | — |
 | **Listas de chequeo** | `/listas-de-chequeo` | ⬜ Pendiente | — |
@@ -36,8 +36,8 @@ decidió (6-dic-2026) **mantener el home como está**. Este documento es solo de
 | **Organización / Perfil / Suscripción / Admin** | varias | ⬜ Pendiente | — |
 
 ## Orden propuesto
-1. Flota & Equipo (flota, equipo, mantenimiento, baterías, tripulación) ← **en curso**
-2. Reportes
+1. Flota & Equipo (flota, equipo, mantenimiento, baterías, tripulación) ← **✅ completo**
+2. Reportes ← **siguiente**
 3. SMS (resto)
 4. El resto (capacitación, listas, manuales, pólizas, proveedores, aerocivil, cotizaciones)
 

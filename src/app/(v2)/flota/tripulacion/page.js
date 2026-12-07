@@ -36,6 +36,16 @@ const TONE_CLASS = {
   navy: 'bg-navy-50 text-navy-400 border-navy-100',
 };
 
+// Chip con punto de color + texto (no depende solo del color: accesible).
+function Chip({ tone, children }) {
+  return (
+    <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold border ${TONE_CLASS[tone] || TONE_CLASS.navy}`}>
+      <span className="size-1.5 rounded-full bg-current opacity-70" />
+      {children}
+    </span>
+  );
+}
+
 const emptyForm = { fullName: '', documentType: 'CC', documentNumber: '', email: '', phone: '', licenseNumber: '', medicalCertExpiry: '', role: 'piloto' };
 
 export default function TripulacionPage() {
@@ -181,6 +191,38 @@ export default function TripulacionPage() {
     }
   }
 
+  // Panel de edición de un miembro. Se reutiliza en la tabla (escritorio) y en las tarjetas (móvil).
+  function editPanel(m) {
+    return (
+      <>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-4">
+          <Field as="select" label="Tipo de documento" value={editForm.documentType} onChange={(e) => setEditForm((f) => ({ ...f, documentType: e.target.value }))}>
+            {DOCUMENT_TYPES.map((d) => (
+              <option key={d} value={d}>{d}</option>
+            ))}
+          </Field>
+          <Field label="Número de documento" value={editForm.documentNumber} onChange={(e) => setEditForm((f) => ({ ...f, documentNumber: e.target.value }))} />
+          {canRoles ? (
+            <Field as="select" label="Rol" value={editForm.role} onChange={(e) => setEditForm((f) => ({ ...f, role: e.target.value }))}>
+              {ASSIGNABLE_ROLES.map((r) => (
+                <option key={r} value={r}>{ROLE_LABELS[r]}</option>
+              ))}
+            </Field>
+          ) : (
+            <div />
+          )}
+          <Field label="Correo" type="email" value={editForm.email} onChange={(e) => setEditForm((f) => ({ ...f, email: e.target.value }))} />
+          <Field label="Teléfono" value={editForm.phone} onChange={(e) => setEditForm((f) => ({ ...f, phone: e.target.value }))} />
+          <Field label="N.º de licencia" value={editForm.licenseNumber} onChange={(e) => setEditForm((f) => ({ ...f, licenseNumber: e.target.value }))} />
+          <Field label="Vigencia certificado médico" type="date" value={editForm.medicalCertExpiry} onChange={(e) => setEditForm((f) => ({ ...f, medicalCertExpiry: e.target.value }))} />
+        </div>
+        <Button type="button" onClick={() => handleSaveEdit(m)} disabled={busy} className="mt-1">
+          {busy ? 'Guardando…' : 'Guardar cambios'}
+        </Button>
+      </>
+    );
+  }
+
   if (loading) {
     return (
       <div className="h-full flex items-center justify-center py-24">
@@ -286,97 +328,127 @@ export default function TripulacionPage() {
         <div className="px-6 py-3.5 border-b border-navy-50 bg-navy-50/30">
           <h3 className="font-black text-xs uppercase text-navy-300 tracking-widest">Tripulación</h3>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left">
-            <thead>
-              <tr className="bg-navy-50/50 text-xs font-black text-navy-300 uppercase tracking-widest">
-                <th className="px-6 py-2.5">Nombre</th>
-                <th className="px-6 py-2.5">Documento</th>
-                <th className="px-6 py-2.5">Rol</th>
-                <th className="px-6 py-2.5">Licencia</th>
-                <th className="px-6 py-2.5">Certificado médico</th>
-                <th className="px-6 py-2.5 text-right">Acción</th>
+        {/* Escritorio: tabla */}
+        <table className="hidden md:table w-full text-left">
+          <thead>
+            <tr className="bg-navy-50/50 text-xs font-black text-navy-300 uppercase tracking-widest">
+              <th className="px-6 py-2.5">Nombre</th>
+              <th className="px-6 py-2.5">Documento</th>
+              <th className="px-6 py-2.5">Rol</th>
+              <th className="px-6 py-2.5">Licencia</th>
+              <th className="px-6 py-2.5">Certificado médico</th>
+              <th className="px-6 py-2.5 text-right">Acción</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-navy-50">
+            {roster.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="py-12 text-center opacity-40">
+                  <span className="material-symbols-outlined text-5xl text-navy-300 mb-3 block">groups</span>
+                  <p className="text-xs font-black uppercase tracking-widest text-navy-500">Sin tripulación registrada todavía</p>
+                </td>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-navy-50">
-              {roster.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="py-12 text-center opacity-40 max-md:[&>*]:sticky max-md:[&>*]:left-0 max-md:[&>*]:w-[calc(100vw-5rem)] max-md:[&>*]:whitespace-normal">
-                    <span className="material-symbols-outlined text-5xl text-navy-300 mb-3 block">groups</span>
-                    <p className="text-xs font-black uppercase tracking-widest text-navy-500">Sin tripulación registrada todavía</p>
-                  </td>
-                </tr>
-              ) : (
-                roster.map((m) => {
-                  const isEditing = editingId === m.id;
-                  const cert = certStatus(m.person.medical_cert_expiry);
-                  const canEdit = isManager || context.personId === m.person.id;
-                  return (
-                    <Fragment key={m.id}>
-                      <tr className="hover:bg-navy-50/40 transition-colors">
-                        <td className="px-6 py-2.5 text-xs font-bold text-navy whitespace-nowrap">{m.person.full_name}</td>
-                        <td className="px-6 py-2.5 text-xs font-semibold text-navy-500 whitespace-nowrap">
-                          {m.person.document_number ? `${m.person.document_type || ''} ${m.person.document_number}` : '—'}
-                        </td>
-                        <td className="px-6 py-2.5 text-xs font-semibold text-navy-500 whitespace-nowrap">{ROLE_LABELS[m.role] || m.role}</td>
-                        <td className="px-6 py-2.5 text-xs font-semibold text-navy-500 whitespace-nowrap">{m.person.license_number || '—'}</td>
-                        <td className="px-6 py-2.5 whitespace-nowrap">
-                          <span className={`px-2.5 py-0.5 rounded-full text-xs font-black uppercase border ${TONE_CLASS[cert.tone]}`}>{cert.label}</span>
-                        </td>
-                        <td className="px-6 py-2.5 text-right whitespace-nowrap space-x-2">
-                          {canEdit && (
-                            <button type="button" onClick={() => (isEditing ? setEditingId(null) : startEdit(m))} className="text-xs font-bold text-primary-600 hover:text-primary-700">
-                              {isEditing ? 'Cancelar' : 'Editar'}
-                            </button>
-                          )}
-                          {isManager && m.has_account === false && m.person.email && (
-                            <button type="button" onClick={() => { setInviteDraft({ email: m.person.email, name: m.person.full_name, role: m.role }); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="text-xs font-bold text-primary-600 hover:text-primary-700" title="Esta persona aún no tiene acceso a la plataforma">
-                              Invitar
-                            </button>
-                          )}
-                          {isManager && (
-                            <button type="button" disabled={busy} onClick={() => handleCloseMembership(m)} className="text-xs font-bold text-navy-400 hover:text-red-600">
-                              Dar de baja
-                            </button>
-                          )}
-                        </td>
+            ) : (
+              roster.map((m) => {
+                const isEditing = editingId === m.id;
+                const cert = certStatus(m.person.medical_cert_expiry);
+                const canEdit = isManager || context.personId === m.person.id;
+                return (
+                  <Fragment key={m.id}>
+                    <tr className="hover:bg-navy-50/40 transition-colors">
+                      <td className="px-6 py-2.5 text-xs font-bold text-navy whitespace-nowrap">{m.person.full_name}</td>
+                      <td className="px-6 py-2.5 text-xs font-semibold text-navy-500 whitespace-nowrap">
+                        {m.person.document_number ? `${m.person.document_type || ''} ${m.person.document_number}` : '—'}
+                      </td>
+                      <td className="px-6 py-2.5 text-xs font-semibold text-navy-500 whitespace-nowrap">{ROLE_LABELS[m.role] || m.role}</td>
+                      <td className="px-6 py-2.5 text-xs font-semibold text-navy-500 whitespace-nowrap">{m.person.license_number || '—'}</td>
+                      <td className="px-6 py-2.5 whitespace-nowrap">
+                        <Chip tone={cert.tone}>{cert.label}</Chip>
+                      </td>
+                      <td className="px-6 py-2.5 text-right whitespace-nowrap space-x-2">
+                        {canEdit && (
+                          <button type="button" onClick={() => (isEditing ? setEditingId(null) : startEdit(m))} className="text-xs font-bold text-primary-600 hover:text-primary-700">
+                            {isEditing ? 'Cancelar' : 'Editar'}
+                          </button>
+                        )}
+                        {isManager && m.has_account === false && m.person.email && (
+                          <button type="button" onClick={() => { setInviteDraft({ email: m.person.email, name: m.person.full_name, role: m.role }); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="text-xs font-bold text-primary-600 hover:text-primary-700" title="Esta persona aún no tiene acceso a la plataforma">
+                            Invitar
+                          </button>
+                        )}
+                        {isManager && (
+                          <button type="button" disabled={busy} onClick={() => handleCloseMembership(m)} className="text-xs font-bold text-navy-400 hover:text-red-600">
+                            Dar de baja
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                    {isEditing && (
+                      <tr>
+                        <td colSpan={6} className="px-6 py-4 bg-navy-50/30">{editPanel(m)}</td>
                       </tr>
-                      {isEditing && (
-                        <tr>
-                          <td colSpan={6} className="px-6 py-4 bg-navy-50/30">
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-4">
-                              <Field as="select" label="Tipo de documento" value={editForm.documentType} onChange={(e) => setEditForm((f) => ({ ...f, documentType: e.target.value }))}>
-                                {DOCUMENT_TYPES.map((d) => (
-                                  <option key={d} value={d}>{d}</option>
-                                ))}
-                              </Field>
-                              <Field label="Número de documento" value={editForm.documentNumber} onChange={(e) => setEditForm((f) => ({ ...f, documentNumber: e.target.value }))} />
-                              {canRoles ? (
-                                <Field as="select" label="Rol" value={editForm.role} onChange={(e) => setEditForm((f) => ({ ...f, role: e.target.value }))}>
-                                  {ASSIGNABLE_ROLES.map((r) => (
-                                    <option key={r} value={r}>{ROLE_LABELS[r]}</option>
-                                  ))}
-                                </Field>
-                              ) : (
-                                <div />
-                              )}
-                              <Field label="Correo" type="email" value={editForm.email} onChange={(e) => setEditForm((f) => ({ ...f, email: e.target.value }))} />
-                              <Field label="Teléfono" value={editForm.phone} onChange={(e) => setEditForm((f) => ({ ...f, phone: e.target.value }))} />
-                              <Field label="N.º de licencia" value={editForm.licenseNumber} onChange={(e) => setEditForm((f) => ({ ...f, licenseNumber: e.target.value }))} />
-                              <Field label="Vigencia certificado médico" type="date" value={editForm.medicalCertExpiry} onChange={(e) => setEditForm((f) => ({ ...f, medicalCertExpiry: e.target.value }))} />
-                            </div>
-                            <Button type="button" onClick={() => handleSaveEdit(m)} disabled={busy} className="mt-1">
-                              {busy ? 'Guardando…' : 'Guardar cambios'}
-                            </Button>
-                          </td>
-                        </tr>
-                      )}
-                    </Fragment>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
+                    )}
+                  </Fragment>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+
+        {/* Móvil: una tarjeta por miembro */}
+        <div className="md:hidden p-4 space-y-3">
+          {roster.length === 0 ? (
+            <div className="py-12 text-center opacity-40">
+              <span className="material-symbols-outlined text-5xl text-navy-300 mb-3 block">groups</span>
+              <p className="text-xs font-black uppercase tracking-widest text-navy-500">Sin tripulación registrada todavía</p>
+            </div>
+          ) : (
+            roster.map((m) => {
+              const isEditing = editingId === m.id;
+              const cert = certStatus(m.person.medical_cert_expiry);
+              const canEdit = isManager || context.personId === m.person.id;
+              return (
+                <div key={m.id} className="rounded-2xl border border-navy-100 bg-white overflow-hidden">
+                  <div className="p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-navy truncate">{m.person.full_name}</p>
+                        <p className="text-xs font-semibold text-navy-400 truncate mt-0.5">{ROLE_LABELS[m.role] || m.role}</p>
+                      </div>
+                      <Chip tone={cert.tone}>{cert.label}</Chip>
+                    </div>
+                    <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-navy-500">
+                      <span><span className="text-navy-300">Doc.</span> {m.person.document_number ? `${m.person.document_type || ''} ${m.person.document_number}` : '—'}</span>
+                      <span><span className="text-navy-300">Licencia</span> {m.person.license_number || '—'}</span>
+                    </div>
+                    {(canEdit || isManager) && (
+                      <div className="mt-3 pt-3 border-t border-navy-50 flex flex-wrap items-center gap-4">
+                        {canEdit && (
+                          <button type="button" onClick={() => (isEditing ? setEditingId(null) : startEdit(m))} className="inline-flex items-center gap-1 text-xs font-bold text-primary-600 min-h-[40px]">
+                            <span className="material-symbols-outlined text-base">{isEditing ? 'close' : 'edit'}</span>
+                            {isEditing ? 'Cancelar' : 'Editar'}
+                          </button>
+                        )}
+                        {isManager && m.has_account === false && m.person.email && (
+                          <button type="button" onClick={() => { setInviteDraft({ email: m.person.email, name: m.person.full_name, role: m.role }); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="inline-flex items-center gap-1 text-xs font-bold text-primary-600 min-h-[40px]">
+                            <span className="material-symbols-outlined text-base">mail</span>
+                            Invitar
+                          </button>
+                        )}
+                        {isManager && (
+                          <button type="button" disabled={busy} onClick={() => handleCloseMembership(m)} className="inline-flex items-center gap-1 text-xs font-bold text-navy-400 min-h-[40px]">
+                            <span className="material-symbols-outlined text-base">person_remove</span>
+                            Dar de baja
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  {isEditing && <div className="px-4 pb-4 pt-3 border-t border-navy-50 bg-navy-50/30">{editPanel(m)}</div>}
+                </div>
+              );
+            })
+          )}
         </div>
       </div>
     </div>

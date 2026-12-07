@@ -45,6 +45,14 @@ const STATUS_BADGE = {
   not_configured: 'bg-navy-50 text-navy-400',
 };
 
+const STATUS_DOT = {
+  ok: 'bg-emerald-500',
+  pending: 'bg-amber-500',
+  failed: 'bg-red-500',
+  overdue: 'bg-red-500',
+  not_configured: 'bg-navy-300',
+};
+
 function fmtDate(d) {
   if (!d) return '—';
   return new Date(`${d}T00:00:00`).toLocaleDateString('es-CO', { day: '2-digit', month: 'short', year: 'numeric' });
@@ -126,7 +134,8 @@ function EvaluationRow({ evaluation, compliance, onError, onGraded }) {
           <p className="text-sm font-semibold text-navy">{evaluation.title}</p>
           <p className="text-xs text-navy-400 mt-0.5">Fecha límite: {fmtDate(evaluation.due_date)}</p>
         </div>
-        <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold shrink-0 ${STATUS_BADGE[compliance?.status] || 'bg-navy-50 text-navy-400'}`}>
+        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold shrink-0 ${STATUS_BADGE[compliance?.status] || 'bg-navy-50 text-navy-400'}`}>
+          <span className={`w-1.5 h-1.5 rounded-full ${STATUS_DOT[compliance?.status] || 'bg-navy-300'}`} />
           {STATUS_LABELS[compliance?.status] || '—'}
           {compliance?.attemptsRemaining != null && ` · ${compliance.attemptsRemaining} intento(s)`}
         </span>

@@ -13,11 +13,11 @@ import { fetchDutyContext, pickOrganizationId } from '@/lib/v2/dutyContextClient
 
 const TYPE_LABELS = { rce: 'RCE (responsabilidad civil)', casco: 'Casco', otra: 'Otra' };
 const STATUS_META = {
-  vigente: { label: 'Vigente', cls: 'bg-emerald-50 text-emerald-700' },
-  por_vencer: { label: 'Por vencer', cls: 'bg-amber-50 text-amber-700' },
-  vencida: { label: 'Vencida', cls: 'bg-red-50 text-red-700' },
-  futura: { label: 'Aún no inicia', cls: 'bg-sky-50 text-sky-700' },
-  sin_datos: { label: 'Sin datos', cls: 'bg-navy-50 text-navy-400' },
+  vigente: { label: 'Vigente', cls: 'bg-emerald-50 text-emerald-700', dot: 'bg-emerald-500' },
+  por_vencer: { label: 'Por vencer', cls: 'bg-amber-50 text-amber-700', dot: 'bg-amber-500' },
+  vencida: { label: 'Vencida', cls: 'bg-red-50 text-red-700', dot: 'bg-red-500' },
+  futura: { label: 'Aún no inicia', cls: 'bg-sky-50 text-sky-700', dot: 'bg-sky-500' },
+  sin_datos: { label: 'Sin datos', cls: 'bg-navy-50 text-navy-400', dot: 'bg-navy-300' },
 };
 const EMPTY_FORM = { policyType: 'rce', insurer: '', policyNumber: '', startDate: '', endDate: '', coversAllFleet: true, aircraftIds: [], coveredAmountCop: '', notes: '' };
 
@@ -337,7 +337,7 @@ export default function PolizasPage() {
                     </div>
                   </div>
                   <div className="flex items-center gap-1 shrink-0 flex-wrap">
-                    <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${meta.cls}`}>{meta.label}</span>
+                    <span className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full ${meta.cls}`}><span className={`w-1.5 h-1.5 rounded-full ${meta.dot || 'bg-navy-300'}`} />{meta.label}</span>
                     {p.document_path ? (
                       <a href={`/api/polizas/${p.id}/document`} target="_blank" rel="noreferrer" className="text-xs font-semibold px-2.5 py-1 rounded-full bg-navy-50 text-navy-600 hover:bg-navy-100">
                         Ver certificado

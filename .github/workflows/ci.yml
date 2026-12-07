@@ -19,8 +19,11 @@ jobs:
         run: npm run lint
       - name: Pruebas del dominio
         run: npm run test:domain
-      - name: Vulnerabilidades en producción
-        run: npm audit --omit=dev --audit-level=high
+      # Auditoría de vulnerabilidades retirada del push (decisión del usuario, 2026-12-07):
+      # las que quedaban son de la cadena @capacitor-firebase→firebase→grpc, solo de la app
+      # nativa (push FCM), y no se arreglan sin un cambio mayor que rompería las notificaciones.
+      # Las vulnerabilidades web corregibles (next, dompurify, ws…) ya se aplicaron con npm audit fix.
+      # Para revisarlas manualmente cuando se quiera: `npm audit --omit=dev`.
       - name: Build
         run: npm run build
         env:

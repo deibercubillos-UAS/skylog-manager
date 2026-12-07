@@ -24,6 +24,16 @@ const HEALTH_STATUSES = [
 ];
 const COMPONENT_PRESETS = ['Hélices', 'Motores', 'ESC', 'Cámara'];
 
+// Chip con punto de color + texto (no depende solo del color: accesible).
+function Chip({ tone, children }) {
+  return (
+    <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold border ${tone}`}>
+      <span className="size-1.5 rounded-full bg-current opacity-70" />
+      {children}
+    </span>
+  );
+}
+
 function formatDate(iso) {
   const d = new Date(iso);
   return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
@@ -236,6 +246,32 @@ export default function BateriasComponentesPage() {
     }
   }
 
+  // Panel de edición de un componente. Se reutiliza en la tabla (escritorio) y en las tarjetas (móvil).
+  function componentEditPanel(c) {
+    return (
+      <>
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-x-4">
+          <Field label="Tipo" value={componentEditForm.componentType} onChange={(e) => setComponentEditForm((f) => ({ ...f, componentType: e.target.value }))} />
+          <Field label="N.º de serie" value={componentEditForm.serialNumber} onChange={(e) => setComponentEditForm((f) => ({ ...f, serialNumber: e.target.value }))} />
+          <Field label="Nombre" value={componentEditForm.name} onChange={(e) => setComponentEditForm((f) => ({ ...f, name: e.target.value }))} />
+          <div>
+            <div className="flex items-center gap-1.5 mb-1">
+              <span className="text-xs font-medium text-navy-400">Horas al instalar</span>
+              <HelpHint title="Reloj de uso del componente">
+                Horas que llevaba la aeronave cuando se instaló. Las horas de uso se cuentan desde aquí; cámbialo solo para corregir.
+              </HelpHint>
+            </div>
+            <Field type="number" step="0.1" min="0" value={componentEditForm.installedAtAircraftHours} onChange={(e) => setComponentEditForm((f) => ({ ...f, installedAtAircraftHours: e.target.value }))} />
+          </div>
+        </div>
+        <Button type="button" onClick={() => handleSaveComponentEdit(c.id)} disabled={busy || !componentEditForm.componentType.trim()} className="mt-1">
+          <span className="material-symbols-outlined text-base align-middle mr-1">save</span>
+          {busy ? 'Guardando…' : 'Guardar cambios'}
+        </Button>
+      </>
+    );
+  }
+
   if (loading) {
     return (
       <div className="h-full flex items-center justify-center py-24">
@@ -317,56 +353,89 @@ export default function BateriasComponentesPage() {
           </form>
         )}
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left">
-            <thead>
-              <tr className="bg-navy-50/50 text-xs font-black text-navy-300 uppercase tracking-widest">
-                <th className="px-6 py-2.5">Serie</th>
-                <th className="px-6 py-2.5">Marca / Modelo</th>
-                <th className="px-6 py-2.5">Ciclos</th>
-                <th className="px-6 py-2.5">Salud</th>
-                <th className="px-6 py-2.5">Estado</th>
-                {isManager && <th className="px-6 py-2.5 text-right">Acción</th>}
+        {/* Escritorio: tabla */}
+        <table className="hidden md:table w-full text-left">
+          <thead>
+            <tr className="bg-navy-50/50 text-xs font-black text-navy-300 uppercase tracking-widest">
+              <th className="px-6 py-2.5">Serie</th>
+              <th className="px-6 py-2.5">Marca / Modelo</th>
+              <th className="px-6 py-2.5">Ciclos</th>
+              <th className="px-6 py-2.5">Salud</th>
+              <th className="px-6 py-2.5">Estado</th>
+              {isManager && <th className="px-6 py-2.5 text-right">Acción</th>}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-navy-50">
+            {batteries.length === 0 ? (
+              <tr>
+                <td colSpan={isManager ? 6 : 5} className="py-10 text-center opacity-40">
+                  <span className="material-symbols-outlined text-4xl text-navy-300 mb-2 block">battery_full</span>
+                  <p className="text-xs font-black uppercase tracking-widest text-navy-500">Sin baterías registradas</p>
+                </td>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-navy-50">
-              {batteries.length === 0 ? (
-                <tr>
-                  <td colSpan={isManager ? 6 : 5} className="py-10 text-center opacity-40 max-md:[&>*]:sticky max-md:[&>*]:left-0 max-md:[&>*]:w-[calc(100vw-5rem)] max-md:[&>*]:whitespace-normal">
-                    <span className="material-symbols-outlined text-4xl text-navy-300 mb-2 block">battery_full</span>
-                    <p className="text-xs font-black uppercase tracking-widest text-navy-500">Sin baterías registradas</p>
+            ) : (
+              batteries.map((b) => (
+                <tr key={b.id} className="hover:bg-navy-50/40 transition-colors">
+                  <td className="px-6 py-2.5 text-xs font-bold text-navy font-mono whitespace-nowrap">{b.serial_number}</td>
+                  <td className="px-6 py-2.5 text-xs font-semibold text-navy-500 whitespace-nowrap">{[b.brand, b.model].filter(Boolean).join(' ') || '—'}</td>
+                  <td className="px-6 py-2.5 text-xs font-black text-navy-700 tabular-nums whitespace-nowrap">{Number(b.cycles).toFixed(0)}</td>
+                  <td className="px-6 py-2.5 text-xs font-semibold text-navy-500 whitespace-nowrap">
+                    {HEALTH_STATUSES.find((h) => h.key === b.health_status)?.label || '—'}
                   </td>
+                  <td className="px-6 py-2.5 whitespace-nowrap">
+                    {b.status === 'operativo'
+                      ? <Chip tone="bg-emerald-50 text-emerald-600 border-emerald-100">Operativa</Chip>
+                      : <Chip tone="bg-amber-50 text-amber-600 border-amber-100">De baja</Chip>}
+                  </td>
+                  {isManager && (
+                    <td className="px-6 py-2.5 text-right whitespace-nowrap">
+                      <button type="button" disabled={busy} onClick={() => handleToggleBatteryStatus(b)} className="text-xs font-bold text-navy-400 hover:text-navy-600">
+                        {b.status === 'operativo' ? 'Marcar de baja' : 'Marcar operativa'}
+                      </button>
+                    </td>
+                  )}
                 </tr>
-              ) : (
-                batteries.map((b) => (
-                  <tr key={b.id} className="hover:bg-navy-50/40 transition-colors">
-                    <td className="px-6 py-2.5 text-xs font-bold text-navy font-mono whitespace-nowrap">{b.serial_number}</td>
-                    <td className="px-6 py-2.5 text-xs font-semibold text-navy-500 whitespace-nowrap">{[b.brand, b.model].filter(Boolean).join(' ') || '—'}</td>
-                    <td className="px-6 py-2.5 text-xs font-black text-navy-700 tabular-nums whitespace-nowrap">{Number(b.cycles).toFixed(0)}</td>
-                    <td className="px-6 py-2.5 text-xs font-semibold text-navy-500 whitespace-nowrap">
-                      {HEALTH_STATUSES.find((h) => h.key === b.health_status)?.label || '—'}
-                    </td>
-                    <td className="px-6 py-2.5 whitespace-nowrap">
-                      <span
-                        className={`px-2.5 py-0.5 rounded-full text-xs font-black uppercase border ${
-                          b.status === 'operativo' ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : 'bg-amber-50 text-amber-600 border-amber-100'
-                        }`}
-                      >
-                        {b.status === 'operativo' ? 'Operativa' : 'De baja'}
-                      </span>
-                    </td>
-                    {isManager && (
-                      <td className="px-6 py-2.5 text-right whitespace-nowrap">
-                        <button type="button" disabled={busy} onClick={() => handleToggleBatteryStatus(b)} className="text-xs font-bold text-navy-400 hover:text-navy-600">
-                          {b.status === 'operativo' ? 'Marcar de baja' : 'Marcar operativa'}
-                        </button>
-                      </td>
+              ))
+            )}
+          </tbody>
+        </table>
+
+        {/* Móvil: una tarjeta por batería */}
+        <div className="md:hidden p-4 space-y-3">
+          {batteries.length === 0 ? (
+            <div className="py-10 text-center opacity-40">
+              <span className="material-symbols-outlined text-4xl text-navy-300 mb-2 block">battery_full</span>
+              <p className="text-xs font-black uppercase tracking-widest text-navy-500">Sin baterías registradas</p>
+            </div>
+          ) : (
+            batteries.map((b) => (
+              <div key={b.id} className="rounded-2xl border border-navy-100 bg-white p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-navy font-mono truncate">{b.serial_number}</p>
+                    {[b.brand, b.model].filter(Boolean).length > 0 && (
+                      <p className="text-xs font-semibold text-navy-400 truncate mt-0.5">{[b.brand, b.model].filter(Boolean).join(' ')}</p>
                     )}
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                  </div>
+                  {b.status === 'operativo'
+                    ? <Chip tone="bg-emerald-50 text-emerald-600 border-emerald-100">Operativa</Chip>
+                    : <Chip tone="bg-amber-50 text-amber-600 border-amber-100">De baja</Chip>}
+                </div>
+                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-navy-500">
+                  <span className="font-black text-navy-700"><span className="font-semibold text-navy-300">Ciclos</span> {Number(b.cycles).toFixed(0)}</span>
+                  <span><span className="text-navy-300">Salud</span> {HEALTH_STATUSES.find((h) => h.key === b.health_status)?.label || '—'}</span>
+                </div>
+                {isManager && (
+                  <div className="mt-3 pt-3 border-t border-navy-50">
+                    <button type="button" disabled={busy} onClick={() => handleToggleBatteryStatus(b)} className="inline-flex items-center gap-1 text-xs font-bold text-navy-500 min-h-[40px]">
+                      <span className="material-symbols-outlined text-base">{b.status === 'operativo' ? 'battery_alert' : 'check_circle'}</span>
+                      {b.status === 'operativo' ? 'Marcar de baja' : 'Marcar operativa'}
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))
+          )}
         </div>
       </div>
 
@@ -487,97 +556,129 @@ export default function BateriasComponentesPage() {
           </form>
         )}
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left">
-            <thead>
-              <tr className="bg-navy-50/50 text-xs font-black text-navy-300 uppercase tracking-widest">
-                <th className="px-6 py-2.5">Aeronave</th>
-                <th className="px-6 py-2.5">Tipo</th>
-                <th className="px-6 py-2.5">Serie</th>
-                <th className="px-6 py-2.5">Instalado</th>
-                <th className="px-6 py-2.5">Horas de uso</th>
-                <th className="px-6 py-2.5">Estado</th>
-                {isManager && <th className="px-6 py-2.5 text-right">Acción</th>}
+        {/* Escritorio: tabla */}
+        <table className="hidden md:table w-full text-left">
+          <thead>
+            <tr className="bg-navy-50/50 text-xs font-black text-navy-300 uppercase tracking-widest">
+              <th className="px-6 py-2.5">Aeronave</th>
+              <th className="px-6 py-2.5">Tipo</th>
+              <th className="px-6 py-2.5">Serie</th>
+              <th className="px-6 py-2.5">Instalado</th>
+              <th className="px-6 py-2.5">Horas de uso</th>
+              <th className="px-6 py-2.5">Estado</th>
+              {isManager && <th className="px-6 py-2.5 text-right">Acción</th>}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-navy-50">
+            {components.length === 0 ? (
+              <tr>
+                <td colSpan={isManager ? 7 : 6} className="py-10 text-center opacity-40">
+                  <span className="material-symbols-outlined text-4xl text-navy-300 mb-2 block">settings</span>
+                  <p className="text-xs font-black uppercase tracking-widest text-navy-500">Sin componentes registrados</p>
+                </td>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-navy-50">
-              {components.length === 0 ? (
-                <tr>
-                  <td colSpan={isManager ? 7 : 6} className="py-10 text-center opacity-40 max-md:[&>*]:sticky max-md:[&>*]:left-0 max-md:[&>*]:w-[calc(100vw-5rem)] max-md:[&>*]:whitespace-normal">
-                    <span className="material-symbols-outlined text-4xl text-navy-300 mb-2 block">settings</span>
-                    <p className="text-xs font-black uppercase tracking-widest text-navy-500">Sin componentes registrados</p>
-                  </td>
-                </tr>
-              ) : (
-                components.map((c) => {
-                  const isEditingComp = editingComponentId === c.id;
-                  return (
-                    <Fragment key={c.id}>
-                      <tr className="hover:bg-navy-50/40 transition-colors">
-                        <td className="px-6 py-2.5 text-xs font-bold text-navy whitespace-nowrap">
-                          {c.aircraft?.model?.brand} {c.aircraft?.model?.model} — {c.aircraft?.serial_number}
+            ) : (
+              components.map((c) => {
+                const isEditingComp = editingComponentId === c.id;
+                return (
+                  <Fragment key={c.id}>
+                    <tr className="hover:bg-navy-50/40 transition-colors">
+                      <td className="px-6 py-2.5 text-xs font-bold text-navy whitespace-nowrap">
+                        {c.aircraft?.model?.brand} {c.aircraft?.model?.model} — {c.aircraft?.serial_number}
+                      </td>
+                      <td className="px-6 py-2.5 text-xs font-semibold text-navy-500 whitespace-nowrap">{c.component_type}</td>
+                      <td className="px-6 py-2.5 text-xs font-semibold text-navy-500 font-mono whitespace-nowrap">{c.serial_number || '—'}{c.name && <span className="block text-[11px] font-normal text-navy-400">{c.name}</span>}</td>
+                      <td className="px-6 py-2.5 text-xs font-semibold text-navy-500 whitespace-nowrap">{formatDate(c.installed_at)}</td>
+                      <td className="px-6 py-2.5 text-xs font-black text-navy-700 tabular-nums whitespace-nowrap">{usedHours(c).toFixed(1)}h</td>
+                      <td className="px-6 py-2.5 whitespace-nowrap">
+                        {c.status === 'activo'
+                          ? <Chip tone="bg-emerald-50 text-emerald-600 border-emerald-100">Activo</Chip>
+                          : <Chip tone="bg-navy-50 text-navy-400 border-navy-100">Retirado</Chip>}
+                      </td>
+                      {isManager && (
+                        <td className="px-6 py-2.5 text-right whitespace-nowrap space-x-2">
+                          <button type="button" disabled={busy} onClick={() => (isEditingComp ? setEditingComponentId(null) : startEditComponent(c))} className="text-xs font-bold text-primary-600 hover:text-primary-700">
+                            {isEditingComp ? 'Cancelar' : 'Editar'}
+                          </button>
+                          {c.status === 'activo' && (
+                            <>
+                              <button type="button" disabled={busy} onClick={() => handleRetireComponent(c, 'replace')} className="text-xs font-bold text-navy-400 hover:text-navy-600">
+                                Reemplazar
+                              </button>
+                              <button type="button" disabled={busy} onClick={() => handleRetireComponent(c, 'retire')} className="text-xs font-bold text-navy-400 hover:text-red-600">
+                                Retirar
+                              </button>
+                            </>
+                          )}
                         </td>
-                        <td className="px-6 py-2.5 text-xs font-semibold text-navy-500 whitespace-nowrap">{c.component_type}</td>
-                        <td className="px-6 py-2.5 text-xs font-semibold text-navy-500 font-mono whitespace-nowrap">{c.serial_number || '—'}{c.name && <span className="block text-[11px] font-normal text-navy-400">{c.name}</span>}</td>
-                        <td className="px-6 py-2.5 text-xs font-semibold text-navy-500 whitespace-nowrap">{formatDate(c.installed_at)}</td>
-                        <td className="px-6 py-2.5 text-xs font-black text-navy-700 tabular-nums whitespace-nowrap">{usedHours(c).toFixed(1)}h</td>
-                        <td className="px-6 py-2.5 whitespace-nowrap">
-                          <span
-                            className={`px-2.5 py-0.5 rounded-full text-xs font-black uppercase border ${
-                              c.status === 'activo' ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : 'bg-navy-50 text-navy-400 border-navy-100'
-                            }`}
-                          >
-                            {c.status === 'activo' ? 'Activo' : 'Retirado'}
-                          </span>
-                        </td>
-                        {isManager && (
-                          <td className="px-6 py-2.5 text-right whitespace-nowrap space-x-2">
-                            <button type="button" disabled={busy} onClick={() => (isEditingComp ? setEditingComponentId(null) : startEditComponent(c))} className="text-xs font-bold text-primary-600 hover:text-primary-700">
-                              {isEditingComp ? 'Cancelar' : 'Editar'}
-                            </button>
-                            {c.status === 'activo' && (
-                              <>
-                                <button type="button" disabled={busy} onClick={() => handleRetireComponent(c, 'replace')} className="text-xs font-bold text-navy-400 hover:text-navy-600">
-                                  Reemplazar
-                                </button>
-                                <button type="button" disabled={busy} onClick={() => handleRetireComponent(c, 'retire')} className="text-xs font-bold text-navy-400 hover:text-red-600">
-                                  Retirar
-                                </button>
-                              </>
-                            )}
-                          </td>
-                        )}
-                      </tr>
-                      {isManager && isEditingComp && (
-                        <tr>
-                          <td colSpan={7} className="px-6 py-4 bg-navy-50/30">
-                            <div className="grid grid-cols-1 sm:grid-cols-4 gap-x-4">
-                              <Field label="Tipo" value={componentEditForm.componentType} onChange={(e) => setComponentEditForm((f) => ({ ...f, componentType: e.target.value }))} />
-                              <Field label="N.º de serie" value={componentEditForm.serialNumber} onChange={(e) => setComponentEditForm((f) => ({ ...f, serialNumber: e.target.value }))} />
-                              <Field label="Nombre" value={componentEditForm.name} onChange={(e) => setComponentEditForm((f) => ({ ...f, name: e.target.value }))} />
-                              <div>
-                                <div className="flex items-center gap-1.5 mb-1">
-                                  <span className="text-xs font-medium text-navy-400">Horas al instalar</span>
-                                  <HelpHint title="Reloj de uso del componente">
-                                    Horas que llevaba la aeronave cuando se instaló. Las horas de uso se cuentan desde aquí; cámbialo solo para corregir.
-                                  </HelpHint>
-                                </div>
-                                <Field type="number" step="0.1" min="0" value={componentEditForm.installedAtAircraftHours} onChange={(e) => setComponentEditForm((f) => ({ ...f, installedAtAircraftHours: e.target.value }))} />
-                              </div>
-                            </div>
-                            <Button type="button" onClick={() => handleSaveComponentEdit(c.id)} disabled={busy || !componentEditForm.componentType.trim()} className="mt-1">
-                              <span className="material-symbols-outlined text-base align-middle mr-1">save</span>
-                              {busy ? 'Guardando…' : 'Guardar cambios'}
-                            </Button>
-                          </td>
-                        </tr>
                       )}
-                    </Fragment>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
+                    </tr>
+                    {isManager && isEditingComp && (
+                      <tr>
+                        <td colSpan={7} className="px-6 py-4 bg-navy-50/30">{componentEditPanel(c)}</td>
+                      </tr>
+                    )}
+                  </Fragment>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+
+        {/* Móvil: una tarjeta por componente */}
+        <div className="md:hidden p-4 space-y-3">
+          {components.length === 0 ? (
+            <div className="py-10 text-center opacity-40">
+              <span className="material-symbols-outlined text-4xl text-navy-300 mb-2 block">settings</span>
+              <p className="text-xs font-black uppercase tracking-widest text-navy-500">Sin componentes registrados</p>
+            </div>
+          ) : (
+            components.map((c) => {
+              const isEditingComp = editingComponentId === c.id;
+              return (
+                <div key={c.id} className="rounded-2xl border border-navy-100 bg-white overflow-hidden">
+                  <div className="p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-navy truncate">{c.component_type}</p>
+                        <p className="text-xs font-semibold text-navy-400 truncate mt-0.5">{c.aircraft?.model?.brand} {c.aircraft?.model?.model} — {c.aircraft?.serial_number}</p>
+                      </div>
+                      {c.status === 'activo'
+                        ? <Chip tone="bg-emerald-50 text-emerald-600 border-emerald-100">Activo</Chip>
+                        : <Chip tone="bg-navy-50 text-navy-400 border-navy-100">Retirado</Chip>}
+                    </div>
+                    <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-navy-500">
+                      {c.serial_number && <span className="font-mono"><span className="font-sans text-navy-300">Serie</span> {c.serial_number}</span>}
+                      <span><span className="text-navy-300">Instalado</span> {formatDate(c.installed_at)}</span>
+                      <span className="font-black text-navy-700"><span className="font-semibold text-navy-300">Uso</span> {usedHours(c).toFixed(1)}h</span>
+                    </div>
+                    {c.name && <p className="mt-1 text-xs text-navy-400">{c.name}</p>}
+                    {isManager && (
+                      <div className="mt-3 pt-3 border-t border-navy-50 flex flex-wrap items-center gap-4">
+                        <button type="button" disabled={busy} onClick={() => (isEditingComp ? setEditingComponentId(null) : startEditComponent(c))} className="inline-flex items-center gap-1 text-xs font-bold text-primary-600 min-h-[40px]">
+                          <span className="material-symbols-outlined text-base">{isEditingComp ? 'close' : 'edit'}</span>
+                          {isEditingComp ? 'Cancelar' : 'Editar'}
+                        </button>
+                        {c.status === 'activo' && (
+                          <>
+                            <button type="button" disabled={busy} onClick={() => handleRetireComponent(c, 'replace')} className="inline-flex items-center gap-1 text-xs font-bold text-navy-400 min-h-[40px]">
+                              <span className="material-symbols-outlined text-base">swap_horiz</span>
+                              Reemplazar
+                            </button>
+                            <button type="button" disabled={busy} onClick={() => handleRetireComponent(c, 'retire')} className="inline-flex items-center gap-1 text-xs font-bold text-navy-400 min-h-[40px]">
+                              <span className="material-symbols-outlined text-base">delete</span>
+                              Retirar
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  {isManager && isEditingComp && <div className="px-4 pb-4 pt-3 border-t border-navy-50 bg-navy-50/30">{componentEditPanel(c)}</div>}
+                </div>
+              );
+            })
+          )}
         </div>
       </div>
       )}

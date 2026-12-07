@@ -23,7 +23,7 @@ decidió (6-dic-2026) **mantener el home como está**. Este documento es solo de
 | **Flota & Equipo — Aeronaves** | `/flota` | ✅ Hecho | tarjetas en móvil (sin scroll horizontal), chip de estado con punto de color, panel de edición reutilizable (`7975c48f`) |
 | **Flota & Equipo — Equipo** | `/flota/equipo` | ✅ Hecho | tarjetas en móvil, chip «Sin existencias» (`1a35e2b3`) |
 | **Flota & Equipo — Mantenimiento** | `/flota/mantenimiento` | ✅ Hecho | chips de estado con punto de color; tarjetas en móvil para «Vencimientos por aeronave» y «Eventos inesperados»; las tablas de log y de tareas del programa quedan con scroll propio (de escritorio) (`e4751c04`, siguiente) |
-| **Flota & Equipo — Baterías** | `/flota/baterias` | ⬜ Pendiente | — |
+| **Flota & Equipo — Baterías** | `/flota/baterias` | ✅ Hecho | tarjetas en móvil para Baterías y Componentes, chips de estado con punto de color, panel de edición de componente reutilizable (siguiente commit) |
 | **Flota & Equipo — Tripulación** | `/flota/tripulacion` | ⬜ Pendiente | — |
 | **Reportes** | `/reportes` | ⬜ Pendiente | — |
 | **Capacitación** | `/capacitacion` | ⬜ Pendiente | — |

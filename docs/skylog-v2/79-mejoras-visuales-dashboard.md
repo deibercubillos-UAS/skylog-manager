@@ -26,20 +26,21 @@ decidió (6-dic-2026) **mantener el home como está**. Este documento es solo de
 | **Flota & Equipo — Baterías** | `/flota/baterias` | ✅ Hecho | tarjetas en móvil para Baterías y Componentes, chips de estado con punto de color, panel de edición de componente reutilizable (siguiente commit) |
 | **Flota & Equipo — Tripulación** | `/flota/tripulacion` | ✅ Hecho | tarjetas en móvil, chip de certificado médico con punto de color, panel de edición reutilizable (siguiente commit) |
 | **Reportes** | `/reportes` | ✅ Hecho | ya era basado en tarjetas (sin tablas); pulido móvil: controles de generación a ancho completo y altura táctil (siguiente commit) |
-| **Capacitación** | `/capacitacion` | ⬜ Pendiente | — |
-| **Listas de chequeo** | `/listas-de-chequeo` | ⬜ Pendiente | — |
-| **Manuales** | `/manuales` | ⬜ Pendiente | — |
-| **Pólizas** | `/polizas` | ⬜ Pendiente | — |
-| **Proveedores** | `/proveedores` | ⬜ Pendiente | — |
-| **AeroCivil** | `/aerocivil` | ⬜ Pendiente | — |
-| **Cotizaciones** | `/cotizaciones` | ⬜ Pendiente | funciona; sin pasada visual |
+| **Capacitación** | `/capacitacion` | ✅ Hecho | ya era card/grid; roster (matriz persona×3 pistas) ahora con tarjetas en móvil y punto de color en los chips de estado del roster y de cada evaluación |
+| **Listas de chequeo** | `/listas-de-chequeo` | ✅ Hecho | ya 100% card/grid con tiles de color y acciones visibles; sin tablas ni estados → sin cambios |
+| **Manuales** | `/manuales` | ✅ Hecho | ya card-based con estado por ícono+color (Leído/Pendiente) y dots de timeline → sin cambios |
+| **Pólizas** | `/polizas` | ✅ Hecho | card-based; punto de color en el chip de vigencia (vigente/por vencer/vencida/…) |
+| **Proveedores** | `/proveedores` | ✅ Hecho | card-based; punto de color en el chip activo/inactivo (el detalle de auditorías no tiene chips/tablas) |
+| **AeroCivil** | `/aerocivil` | ✅ Hecho | card-based; punto de color en los chips del checklist del expediente, estado por zona y "Firmado" |
+| **Cotizaciones** | `/cotizaciones` | ✅ Hecho | iframe full-screen a la herramienta autónoma (diseño aprobado con membrete BitaFly); nada que reestilizar en React |
 | **Organización / Perfil / Suscripción / Admin** | varias | ⬜ Pendiente | — |
 
 ## Orden propuesto
 1. Flota & Equipo (flota, equipo, mantenimiento, baterías, tripulación) ← **✅ completo**
 2. Reportes ← **✅ completo**
 3. SMS (resto) ← **✅ completo**
-4. El resto (capacitación, listas, manuales, pólizas, proveedores, aerocivil, cotizaciones) ← **siguiente**
+4. Documentación (capacitación, listas, manuales, pólizas, proveedores, aerocivil, cotizaciones) ← **✅ completo**
+5. Organización / Perfil / Suscripción / Admin ← **siguiente**
 
 ## Mejoras funcionales recientes (no visuales, para referencia)
 - `/plataforma` (superadmin): al expandir una organización se listan sus cuentas inscritas

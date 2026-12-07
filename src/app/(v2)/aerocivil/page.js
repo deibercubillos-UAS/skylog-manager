@@ -15,11 +15,11 @@ const PROB_OPTIONS = Object.keys(PROBABILITY_LEVELS).sort((a, b) => b - a);
 const SEV_OPTIONS = Object.keys(SEVERITY_LEVELS);
 
 const STATUS_META = {
-  borrador: { label: 'Borrador', cls: 'bg-navy-50 text-navy-500' },
-  radicado: { label: 'Radicado', cls: 'bg-blue-50 text-blue-700' },
-  en_revision: { label: 'En revisión', cls: 'bg-amber-50 text-amber-700' },
-  autorizado: { label: 'Autorizado', cls: 'bg-emerald-50 text-emerald-700' },
-  negado: { label: 'Negado', cls: 'bg-red-50 text-red-700' },
+  borrador: { label: 'Borrador', cls: 'bg-navy-50 text-navy-500', dot: 'bg-navy-300' },
+  radicado: { label: 'Radicado', cls: 'bg-blue-50 text-blue-700', dot: 'bg-blue-500' },
+  en_revision: { label: 'En revisión', cls: 'bg-amber-50 text-amber-700', dot: 'bg-amber-500' },
+  autorizado: { label: 'Autorizado', cls: 'bg-emerald-50 text-emerald-700', dot: 'bg-emerald-500' },
+  negado: { label: 'Negado', cls: 'bg-red-50 text-red-700', dot: 'bg-red-500' },
 };
 
 function emptyHazardState() {
@@ -165,7 +165,7 @@ function Checklist({ readiness }) {
       wash="from-blue-50 to-white"
       title="Checklist del expediente"
       description="Informativo: no bloquea firmar ni radicar"
-      badge={<span className={`text-xs font-semibold px-2.5 py-1 rounded-full shrink-0 ${pending ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}`}>{pending ? `${pending} por revisar` : 'Todo en orden'}</span>}
+      badge={<span className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full shrink-0 ${pending ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}`}><span className={`w-1.5 h-1.5 rounded-full ${pending ? 'bg-amber-500' : 'bg-emerald-500'}`} />{pending ? `${pending} por revisar` : 'Todo en orden'}</span>}
     >
       <div className="space-y-2">
         {items.map((it) => {
@@ -434,7 +434,7 @@ export default function AerocivilPage() {
                     >
                       <div className="flex items-start justify-between gap-2">
                         <p className="text-sm font-semibold text-navy">{r.zone}</p>
-                        <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full shrink-0 ${meta.cls}`}>{meta.label}</span>
+                        <span className={`inline-flex items-center gap-1.5 text-[11px] font-bold px-2 py-0.5 rounded-full shrink-0 ${meta.cls}`}><span className={`w-1.5 h-1.5 rounded-full ${meta.dot || 'bg-navy-300'}`} />{meta.label}</span>
                       </div>
                       <p className="text-xs text-navy-400 mt-0.5">
                         {r.scope_start} a {r.scope_end} · {r.total_flights_planned} vuelos
@@ -467,7 +467,7 @@ export default function AerocivilPage() {
           wash="from-red-50 to-white"
           title="Análisis de riesgos — MAUT-5.0-12-055"
           description={selected ? `${selected.zone} · ${selected.scope_start} a ${selected.scope_end}` : undefined}
-          badge={analysis?.signed_at ? <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 shrink-0">Firmado</span> : null}
+          badge={analysis?.signed_at ? <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 shrink-0"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />Firmado</span> : null}
         >
           {message && <p className="text-sm text-navy bg-navy-50 rounded-lg px-3 py-2 mb-3">{message}</p>}
           {evaluation && !evaluation.canSign && (

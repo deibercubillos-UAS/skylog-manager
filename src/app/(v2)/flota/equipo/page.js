@@ -80,6 +80,28 @@ export default function EquipoPage() {
     }
   }
 
+  // Panel de edición de un equipo. Se reutiliza en la tabla (escritorio) y en las tarjetas (móvil).
+  function editPanel(item) {
+    return (
+      <>
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-x-4">
+          <Field label="Nombre" value={editForm.name} onChange={(e) => setEditForm((f) => ({ ...f, name: e.target.value }))} />
+          <Field as="select" label="Categoría" value={editForm.category} onChange={(e) => setEditForm((f) => ({ ...f, category: e.target.value }))}>
+            <option value="">Sin categoría</option>
+            {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+          </Field>
+          <Field label="Cantidad" type="number" min="0" value={editForm.quantity} onChange={(e) => setEditForm((f) => ({ ...f, quantity: e.target.value }))} />
+          <Field label="Notas" value={editForm.notes} onChange={(e) => setEditForm((f) => ({ ...f, notes: e.target.value }))} />
+        </div>
+        <Button type="button" disabled={busy} className="mt-1" onClick={async () => { if (await call(`/api/flota/equipo/${item.id}`, 'PATCH', editForm)) setEditingId(null); }}>
+          {busy ? 'Guardando…' : 'Guardar cambios'}
+        </Button>
+      </>
+    );
+  }
+
+  const startEdit = (item) => { setEditingId(item.id); setEditForm({ name: item.name, category: item.category || '', quantity: String(item.quantity), notes: item.notes || '' }); };
+
   if (loading) {
     return (
       <div className="h-full flex items-center justify-center py-24">
@@ -143,73 +165,108 @@ export default function EquipoPage() {
         </form>
       )}
 
-      <div className="bg-white rounded-[2rem] border border-navy-100 shadow-sm overflow-hidden">
+      {/* Escritorio: tabla */}
+      <div className="hidden md:block bg-white rounded-[2rem] border border-navy-100 shadow-sm overflow-hidden">
         <div className="px-6 py-3.5 border-b border-navy-50 bg-navy-50/30">
           <h3 className="font-black text-xs uppercase text-navy-300 tracking-widest">Existencias</h3>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left">
-            <thead>
-              <tr className="bg-navy-50/50 text-xs font-black text-navy-300 uppercase tracking-widest">
-                <th className="px-6 py-2.5">Equipo</th>
-                <th className="px-6 py-2.5">Categoría</th>
-                <th className="px-6 py-2.5 text-right">Cantidad</th>
-                <th className="px-6 py-2.5">Notas</th>
-                {isManager && <th className="px-6 py-2.5 text-right">Acción</th>}
+        <table className="w-full text-left">
+          <thead>
+            <tr className="bg-navy-50/50 text-xs font-black text-navy-300 uppercase tracking-widest">
+              <th className="px-6 py-2.5">Equipo</th>
+              <th className="px-6 py-2.5">Categoría</th>
+              <th className="px-6 py-2.5 text-right">Cantidad</th>
+              <th className="px-6 py-2.5">Notas</th>
+              {isManager && <th className="px-6 py-2.5 text-right">Acción</th>}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-navy-50">
+            {items.length === 0 ? (
+              <tr>
+                <td colSpan={isManager ? 5 : 4} className="py-12 text-center opacity-40">
+                  <span className="material-symbols-outlined text-5xl text-navy-300 mb-3 block">inventory_2</span>
+                  <p className="text-xs font-black uppercase tracking-widest text-navy-500">Sin equipo registrado</p>
+                </td>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-navy-50">
-              {items.length === 0 ? (
-                <tr>
-                  <td colSpan={isManager ? 5 : 4} className="py-12 text-center opacity-40 max-md:[&>*]:sticky max-md:[&>*]:left-0 max-md:[&>*]:w-[calc(100vw-5rem)] max-md:[&>*]:whitespace-normal">
-                    <span className="material-symbols-outlined text-5xl text-navy-300 mb-3 block">inventory_2</span>
-                    <p className="text-xs font-black uppercase tracking-widest text-navy-500">Sin equipo registrado</p>
-                  </td>
-                </tr>
-              ) : (
-                items.map((item) => {
-                  const isEditing = editingId === item.id;
-                  return (
-                    <Fragment key={item.id}>
-                      <tr className="hover:bg-navy-50/40 transition-colors">
-                        <td className="px-6 py-2.5 text-xs font-bold text-navy">{item.name}</td>
-                        <td className="px-6 py-2.5 text-xs font-semibold text-navy-500 whitespace-nowrap">{item.category || '—'}</td>
-                        <td className={`px-6 py-2.5 text-sm font-black text-right ${item.quantity === 0 ? 'text-amber-600' : 'text-navy'}`}>{item.quantity}</td>
-                        <td className="px-6 py-2.5 text-xs text-navy-500">{item.notes || '—'}</td>
-                        {isManager && (
-                          <td className="px-6 py-2.5 text-right whitespace-nowrap space-x-2">
-                            <button type="button" onClick={() => { if (isEditing) setEditingId(null); else { setEditingId(item.id); setEditForm({ name: item.name, category: item.category || '', quantity: String(item.quantity), notes: item.notes || '' }); } }} className="text-xs font-bold text-primary-600 hover:text-primary-700">
-                              {isEditing ? 'Cancelar' : 'Editar'}
-                            </button>
-                            <button type="button" disabled={busy} onClick={() => call(`/api/flota/equipo/${item.id}`, 'DELETE')} className="text-xs font-bold text-navy-400 hover:text-red-600">Eliminar</button>
-                          </td>
-                        )}
-                      </tr>
-                      {isEditing && (
-                        <tr>
-                          <td colSpan={isManager ? 5 : 4} className="px-6 py-4 bg-navy-50/30">
-                            <div className="grid grid-cols-1 sm:grid-cols-4 gap-x-4">
-                              <Field label="Nombre" value={editForm.name} onChange={(e) => setEditForm((f) => ({ ...f, name: e.target.value }))} />
-                              <Field as="select" label="Categoría" value={editForm.category} onChange={(e) => setEditForm((f) => ({ ...f, category: e.target.value }))}>
-                                <option value="">Sin categoría</option>
-                                {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-                              </Field>
-                              <Field label="Cantidad" type="number" min="0" value={editForm.quantity} onChange={(e) => setEditForm((f) => ({ ...f, quantity: e.target.value }))} />
-                              <Field label="Notas" value={editForm.notes} onChange={(e) => setEditForm((f) => ({ ...f, notes: e.target.value }))} />
-                            </div>
-                            <Button type="button" disabled={busy} className="mt-1" onClick={async () => { if (await call(`/api/flota/equipo/${item.id}`, 'PATCH', editForm)) setEditingId(null); }}>
-                              {busy ? 'Guardando…' : 'Guardar cambios'}
-                            </Button>
-                          </td>
-                        </tr>
+            ) : (
+              items.map((item) => {
+                const isEditing = editingId === item.id;
+                return (
+                  <Fragment key={item.id}>
+                    <tr className="hover:bg-navy-50/40 transition-colors">
+                      <td className="px-6 py-2.5 text-xs font-bold text-navy">{item.name}</td>
+                      <td className="px-6 py-2.5 text-xs font-semibold text-navy-500 whitespace-nowrap">{item.category || '—'}</td>
+                      <td className={`px-6 py-2.5 text-sm font-black text-right ${item.quantity === 0 ? 'text-amber-600' : 'text-navy'}`}>{item.quantity}</td>
+                      <td className="px-6 py-2.5 text-xs text-navy-500">{item.notes || '—'}</td>
+                      {isManager && (
+                        <td className="px-6 py-2.5 text-right whitespace-nowrap space-x-2">
+                          <button type="button" onClick={() => (isEditing ? setEditingId(null) : startEdit(item))} className="text-xs font-bold text-primary-600 hover:text-primary-700">
+                            {isEditing ? 'Cancelar' : 'Editar'}
+                          </button>
+                          <button type="button" disabled={busy} onClick={() => call(`/api/flota/equipo/${item.id}`, 'DELETE')} className="text-xs font-bold text-navy-400 hover:text-red-600">Eliminar</button>
+                        </td>
                       )}
-                    </Fragment>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+                    </tr>
+                    {isEditing && (
+                      <tr>
+                        <td colSpan={isManager ? 5 : 4} className="px-6 py-4 bg-navy-50/30">{editPanel(item)}</td>
+                      </tr>
+                    )}
+                  </Fragment>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Móvil: una tarjeta por tipo de equipo, con la acción a la vista */}
+      <div className="md:hidden space-y-3">
+        {items.length === 0 ? (
+          <div className="bg-white rounded-2xl border border-navy-100 shadow-sm py-12 text-center opacity-40">
+            <span className="material-symbols-outlined text-5xl text-navy-300 mb-3 block">inventory_2</span>
+            <p className="text-xs font-black uppercase tracking-widest text-navy-500">Sin equipo registrado</p>
+          </div>
+        ) : (
+          items.map((item) => {
+            const isEditing = editingId === item.id;
+            return (
+              <div key={item.id} className="bg-white rounded-2xl border border-navy-100 shadow-sm overflow-hidden">
+                <div className="p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-navy truncate">{item.name}</p>
+                      {item.category && <p className="text-xs font-semibold text-navy-400 truncate mt-0.5">{item.category}</p>}
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className={`text-lg font-black tabular-nums ${item.quantity === 0 ? 'text-amber-600' : 'text-navy'}`}>{item.quantity}</span>
+                      {item.quantity === 0 && (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold border bg-amber-50 text-amber-600 border-amber-100">
+                          <span className="size-1.5 rounded-full bg-current opacity-70" />
+                          Sin existencias
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  {item.notes && <p className="mt-2 text-xs text-navy-500">{item.notes}</p>}
+                  {isManager && (
+                    <div className="mt-3 pt-3 border-t border-navy-50 flex items-center gap-4">
+                      <button type="button" onClick={() => (isEditing ? setEditingId(null) : startEdit(item))} className="inline-flex items-center gap-1 text-xs font-bold text-primary-600 min-h-[40px]">
+                        <span className="material-symbols-outlined text-base">{isEditing ? 'close' : 'edit'}</span>
+                        {isEditing ? 'Cancelar' : 'Editar'}
+                      </button>
+                      <button type="button" disabled={busy} onClick={() => call(`/api/flota/equipo/${item.id}`, 'DELETE')} className="inline-flex items-center gap-1 text-xs font-bold text-navy-400 min-h-[40px]">
+                        <span className="material-symbols-outlined text-base">delete</span>
+                        Eliminar
+                      </button>
+                    </div>
+                  )}
+                </div>
+                {isEditing && <div className="px-4 pb-4 pt-3 border-t border-navy-50 bg-navy-50/30">{editPanel(item)}</div>}
+              </div>
+            );
+          })
+        )}
       </div>
     </div>
   );

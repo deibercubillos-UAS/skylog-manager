@@ -47,6 +47,23 @@ const STATUS_META = {
   al_dia: { label: 'Al día', tone: 'bg-emerald-50 text-emerald-600 border-emerald-100' },
   sin_dato: { label: 'Sin dato', tone: 'bg-navy-50 text-navy-400 border-navy-100' },
 };
+
+// Chip con punto de color + texto (no depende solo del color: accesible).
+function Chip({ tone, children }) {
+  return (
+    <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold border ${tone}`}>
+      <span className="size-1.5 rounded-full bg-current opacity-70" />
+      {children}
+    </span>
+  );
+}
+const StatusChip = ({ status }) => <Chip tone={STATUS_META[status].tone}>{STATUS_META[status].label}</Chip>;
+const restanteText = (r) => {
+  const parts = [];
+  if (r.remainingHours != null) parts.push(`${r.remainingHours}h`);
+  if (r.remainingDays != null) parts.push(`${r.remainingDays}d`);
+  return parts.length ? parts.join(' · ') : '—';
+};
 const INCIDENT_TYPES = [
   { key: 'aterrizaje_fuerte', label: 'Aterrizaje fuerte' },
   { key: 'impacto_aves', label: 'Impacto de aves' },
@@ -523,14 +540,9 @@ export default function MantenimientoPage() {
                     <td className="px-6 py-2.5 text-xs font-bold text-navy whitespace-nowrap">{r.aircraftLabel}</td>
                     <td className="px-6 py-2.5 text-xs font-semibold text-navy-500 whitespace-nowrap">{r.taskName}</td>
                     <td className="px-6 py-2.5 text-xs font-semibold text-navy-500 whitespace-nowrap">{r.lastPerformedAt ? formatDate(r.lastPerformedAt) : 'Nunca'}</td>
-                    <td className="px-6 py-2.5 text-xs font-black text-navy-700 whitespace-nowrap">
-                      {r.remainingHours != null && `${r.remainingHours}h`}
-                      {r.remainingHours != null && r.remainingDays != null && ' · '}
-                      {r.remainingDays != null && `${r.remainingDays}d`}
-                      {r.remainingHours == null && r.remainingDays == null && '—'}
-                    </td>
+                    <td className="px-6 py-2.5 text-xs font-black text-navy-700 whitespace-nowrap">{restanteText(r)}</td>
                     <td className="px-6 py-2.5 whitespace-nowrap">
-                      <span className={`px-2.5 py-0.5 rounded-full text-xs font-black uppercase border ${STATUS_META[r.status].tone}`}>{STATUS_META[r.status].label}</span>
+                      <StatusChip status={r.status} />
                     </td>
                   </tr>
                 ))
@@ -698,11 +710,11 @@ export default function MantenimientoPage() {
                         <td className="px-6 py-2.5 text-xs font-semibold text-navy-500 whitespace-nowrap">{formatDate(i.reported_at)} · {i.reporter?.full_name || '—'}</td>
                         <td className="px-6 py-2.5 whitespace-nowrap">
                           {i.evaluated ? (
-                            <span className="px-2.5 py-0.5 rounded-full text-xs font-black uppercase border bg-emerald-50 text-emerald-600 border-emerald-100">
+                            <Chip tone="bg-emerald-50 text-emerald-600 border-emerald-100">
                               {EVALUATION_RESULTS.find((r) => r.key === i.evaluation_result)?.label.split(' — ')[0] || 'Evaluado'}
-                            </span>
+                            </Chip>
                           ) : (
-                            <span className="px-2.5 py-0.5 rounded-full text-xs font-black uppercase border bg-red-50 text-red-600 border-red-100">Sin evaluar</span>
+                            <Chip tone="bg-red-50 text-red-600 border-red-100">Sin evaluar</Chip>
                           )}
                         </td>
                         {isManager && (

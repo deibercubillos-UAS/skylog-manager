@@ -7,12 +7,10 @@ name: cron-keepalive
 # Requiere el secreto de repositorio CRON_SECRET (Settings > Secrets > Actions),
 # el mismo valor del env de Vercel. Solo corre por schedule o a mano: nunca en push.
 
-on:
+"on":
   schedule:
     - cron: "*/5 * * * *"
-  workflow_dispatch: {}
-
-permissions: {}
+  workflow_dispatch:
 
 jobs:
   ping:

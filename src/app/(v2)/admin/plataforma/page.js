@@ -28,6 +28,7 @@ function Msg({ error, notice }) {
 }
 
 const BILLING_LABELS = { monthly: 'Mensual', annual: 'Anual' };
+const ROLE_LABELS = { admin: 'Gerente General', jefe_pilotos: 'Jefe de Pilotos', gerente_sms: 'Gerente SMS', piloto: 'Piloto', superadmin: 'Superadmin' };
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
 // Estado de la suscripción tal como lo vive el cliente: vigente, vencida (7 días de gracia) o en solo lectura.
@@ -193,7 +194,26 @@ function OrgRow({ org, onChange, onError, onNotice }) {
         <PlanChips sub={org.subscription} />
       </button>
       {open && (
-        <div className="px-4 pb-4 pt-3 border-t border-navy-50">
+        <div className="px-4 pb-4 pt-3 border-t border-navy-50 space-y-4">
+          <div className="rounded-xl border border-navy-100 overflow-hidden">
+            <p className="text-xs font-black uppercase tracking-widest text-navy-300 px-3 pt-3 pb-1">Cuentas inscritas ({org.members_list?.length ?? 0})</p>
+            {org.members_list?.length ? (
+              <ul className="divide-y divide-navy-50">
+                {org.members_list.map((m) => (
+                  <li key={m.person_id} className="px-3 py-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                    <span className="min-w-0 text-sm">
+                      <span className="font-bold text-navy">{m.full_name || 'Sin nombre'}</span>
+                      <span className="text-navy-400"> · {m.email || 'sin correo'}</span>
+                    </span>
+                    <span className="flex items-center gap-2 shrink-0">
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-navy-50 text-navy-500">{ROLE_LABELS[m.role] || m.role}</span>
+                      {!m.has_account && <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700">sin cuenta</span>}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="px-3 pb-3 text-sm text-navy-400">Sin cuentas inscritas.</p>}
+          </div>
           <PlanEditor key={JSON.stringify(org.subscription)} organizationId={org.id} sub={org.subscription} usage={org.usage} onSaved={onChange} onError={onError} onNotice={onNotice}>
             <button type="button" disabled={busy} className="text-xs font-bold text-red-600 min-h-[44px] px-2" onClick={remove}>Eliminar organización</button>
           </PlanEditor>
@@ -220,8 +240,6 @@ function Organizaciones({ onError, onNotice }) {
     </div>
   );
 }
-
-const ROLE_LABELS = { admin: 'Gerente General', jefe_pilotos: 'Jefe de Pilotos', gerente_sms: 'Gerente SMS', piloto: 'Piloto', superadmin: 'Superadmin' };
 
 function Cuentas({ onError, onNotice }) {
   const [q, setQ] = useState('');

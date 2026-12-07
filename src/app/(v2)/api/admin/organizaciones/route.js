@@ -24,8 +24,37 @@ export async function GET(request) {
   if (error) return bad(error.message, 500);
   if (!orgs?.length) return Response.json({ organizations: [] });
 
-  const plans = await loadOrgPlans(g.admin, orgs.map((o) => o.id));
-  return Response.json({ organizations: orgs.map((o) => ({ ...o, ...plans[o.id] })) });
+  const orgIds = orgs.map((o) => o.id);
+  const plans = await loadOrgPlans(g.admin, orgIds);
+
+  // Cuentas inscritas en cada organización (nombre, correo, rol y si tiene cuenta de acceso), para el panel.
+  const { data: members } = await g.admin
+    .from('memberships')
+    .select('organization_id, role, person:people(id, full_name, email)')
+    .in('organization_id', orgIds)
+    .eq('status', 'activa');
+  const personIds = [...new Set((members || []).map((m) => m.person?.id).filter(Boolean))];
+  const accounts = personIds.length
+    ? (await g.admin.from('accounts').select('person_id').in('person_id', personIds)).data
+    : [];
+  const hasAccount = new Set((accounts || []).map((a) => a.person_id));
+  const ROLE_RANK = { admin: 0, jefe_pilotos: 1, gerente_sms: 2, piloto: 3, superadmin: 4 };
+  const membersBy = (members || []).reduce((acc, m) => {
+    if (!m.person) return acc;
+    (acc[m.organization_id] ||= []).push({
+      person_id: m.person.id,
+      full_name: m.person.full_name,
+      email: m.person.email,
+      role: m.role,
+      has_account: hasAccount.has(m.person.id),
+    });
+    return acc;
+  }, {});
+  for (const list of Object.values(membersBy)) {
+    list.sort((a, b) => (ROLE_RANK[a.role] ?? 9) - (ROLE_RANK[b.role] ?? 9) || String(a.full_name || '').localeCompare(String(b.full_name || '')));
+  }
+
+  return Response.json({ organizations: orgs.map((o) => ({ ...o, ...plans[o.id], members_list: membersBy[o.id] || [] })) });
 }
 
 // PATCH — el superadmin cambia el plan, el periodo de cobro (mensual/anual) y el vencimiento de una organización

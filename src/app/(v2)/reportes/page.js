@@ -296,7 +296,7 @@ export default function ReportesPage() {
           <div key={def.key} className="bg-white rounded-2xl border border-navy-100 p-4">
             <p className="text-sm font-semibold text-navy mb-3">Generar — {def.title}</p>
 
-            <div className="flex flex-wrap items-end gap-3 mb-4">
+            <div className="flex flex-wrap items-end gap-3 mb-4 [&>div]:w-full sm:[&>div]:w-auto [&_select]:w-full [&_select]:min-h-[40px] [&_input]:min-h-[40px]">
               {def.needsPeriod && (
                 <>
                   <div>
@@ -377,7 +377,7 @@ export default function ReportesPage() {
             </div>
 
 
-            <div className="flex flex-wrap items-end gap-3 mb-4 border-t border-navy-100 pt-3">
+            <div className="flex flex-wrap items-end gap-3 mb-4 border-t border-navy-100 pt-3 [&_input]:min-h-[40px]">
               <div>
                 <label className="text-xs font-medium text-navy-400 block mb-1">Código de formato</label>
                 <input

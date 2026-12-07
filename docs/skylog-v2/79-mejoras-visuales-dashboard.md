@@ -25,7 +25,7 @@ decidió (6-dic-2026) **mantener el home como está**. Este documento es solo de
 | **Flota & Equipo — Mantenimiento** | `/flota/mantenimiento` | ✅ Hecho | chips de estado con punto de color; tarjetas en móvil para «Vencimientos por aeronave» y «Eventos inesperados»; las tablas de log y de tareas del programa quedan con scroll propio (de escritorio) (`e4751c04`, siguiente) |
 | **Flota & Equipo — Baterías** | `/flota/baterias` | ✅ Hecho | tarjetas en móvil para Baterías y Componentes, chips de estado con punto de color, panel de edición de componente reutilizable (siguiente commit) |
 | **Flota & Equipo — Tripulación** | `/flota/tripulacion` | ✅ Hecho | tarjetas en móvil, chip de certificado médico con punto de color, panel de edición reutilizable (siguiente commit) |
-| **Reportes** | `/reportes` | ⬜ Pendiente | — |
+| **Reportes** | `/reportes` | ✅ Hecho | ya era basado en tarjetas (sin tablas); pulido móvil: controles de generación a ancho completo y altura táctil (siguiente commit) |
 | **Capacitación** | `/capacitacion` | ⬜ Pendiente | — |
 | **Listas de chequeo** | `/listas-de-chequeo` | ⬜ Pendiente | — |
 | **Manuales** | `/manuales` | ⬜ Pendiente | — |
@@ -37,8 +37,8 @@ decidió (6-dic-2026) **mantener el home como está**. Este documento es solo de
 
 ## Orden propuesto
 1. Flota & Equipo (flota, equipo, mantenimiento, baterías, tripulación) ← **✅ completo**
-2. Reportes ← **siguiente**
-3. SMS (resto)
+2. Reportes ← **✅ completo**
+3. SMS (resto) ← **siguiente**
 4. El resto (capacitación, listas, manuales, pólizas, proveedores, aerocivil, cotizaciones)
 
 ## Mejoras funcionales recientes (no visuales, para referencia)

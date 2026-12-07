@@ -100,7 +100,7 @@ export default function TwoFactor() {
         <div className="min-w-0">
           <p className="text-sm text-navy font-medium flex items-center gap-2">
             Verificación en dos pasos
-            {state === 'on' && <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">Activada</span>}
+            {state === 'on' && <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />Activada</span>}
           </p>
           <p className="text-xs text-navy-400">
             {state === 'on'

@@ -21,8 +21,8 @@ decidió (6-dic-2026) **mantener el home como está**. Este documento es solo de
 | **SMS — Objetivos / Política / KPI-SPI / Tarjeta de riesgo** | `/sms/*` | ✅ Parcial | modal flotante del objetivo, política flotante, KPI vs SPI (`5f8bcfae`, `9c109684`, `8bcf5442`) |
 | **SMS — resto** (matriz de peligros, SRB/SAG, MOR/VOR, evaluación) | `/sms/*` | ⬜ Pendiente | — |
 | **Flota & Equipo — Aeronaves** | `/flota` | ✅ Hecho | tarjetas en móvil (sin scroll horizontal), chip de estado con punto de color, panel de edición reutilizable (`7975c48f`) |
-| **Flota & Equipo — Equipo** | `/flota/equipo` | ⬜ Pendiente | — |
-| **Flota & Equipo — Mantenimiento** | `/flota/mantenimiento` | ⬜ Pendiente | — |
+| **Flota & Equipo — Equipo** | `/flota/equipo` | ✅ Hecho | tarjetas en móvil, chip «Sin existencias» (`1a35e2b3`) |
+| **Flota & Equipo — Mantenimiento** | `/flota/mantenimiento` | ✅ Hecho | chips de estado con punto de color; tarjetas en móvil para «Vencimientos por aeronave» y «Eventos inesperados»; las tablas de log y de tareas del programa quedan con scroll propio (de escritorio) (`e4751c04`, siguiente) |
 | **Flota & Equipo — Baterías** | `/flota/baterias` | ⬜ Pendiente | — |
 | **Flota & Equipo — Tripulación** | `/flota/tripulacion` | ⬜ Pendiente | — |
 | **Reportes** | `/reportes` | ⬜ Pendiente | — |

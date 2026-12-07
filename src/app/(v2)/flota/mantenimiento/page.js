@@ -397,6 +397,26 @@ export default function MantenimientoPage() {
     }
   }
 
+  // Panel de evaluación de un evento inesperado. Se reutiliza en la tabla (escritorio) y en las tarjetas (móvil).
+  function evalPanel(i) {
+    return (
+      <>
+        {i.description && <p className="text-xs text-navy-500 mb-3">&quot;{i.description}&quot;</p>}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4">
+          <Field as="select" label="Resultado de la evaluación" value={evalForm.evaluationResult} onChange={(e) => setEvalForm((f) => ({ ...f, evaluationResult: e.target.value }))}>
+            {EVALUATION_RESULTS.map((r) => (
+              <option key={r.key} value={r.key}>{r.label}</option>
+            ))}
+          </Field>
+          <Field label="Notas (opcional)" value={evalForm.evaluationNotes} onChange={(e) => setEvalForm((f) => ({ ...f, evaluationNotes: e.target.value }))} />
+        </div>
+        <Button type="button" onClick={() => handleEvaluateIncident(i.id)} disabled={busy} className="mt-1">
+          {busy ? 'Guardando…' : 'Cerrar evaluación'}
+        </Button>
+      </>
+    );
+  }
+
   if (loading) {
     return (
       <div className="h-full flex items-center justify-center py-24">
@@ -515,40 +535,65 @@ export default function MantenimientoPage() {
           </form>
         )}
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left">
-            <thead>
-              <tr className="bg-navy-50/50 text-xs font-black text-navy-300 uppercase tracking-widest">
-                <th className="px-6 py-2.5">Aeronave</th>
-                <th className="px-6 py-2.5">Tarea</th>
-                <th className="px-6 py-2.5">Último mantenimiento</th>
-                <th className="px-6 py-2.5">Restante</th>
-                <th className="px-6 py-2.5">Estado</th>
+        {/* Escritorio: tabla */}
+        <table className="hidden md:table w-full text-left">
+          <thead>
+            <tr className="bg-navy-50/50 text-xs font-black text-navy-300 uppercase tracking-widest">
+              <th className="px-6 py-2.5">Aeronave</th>
+              <th className="px-6 py-2.5">Tarea</th>
+              <th className="px-6 py-2.5">Último mantenimiento</th>
+              <th className="px-6 py-2.5">Restante</th>
+              <th className="px-6 py-2.5">Estado</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-navy-50">
+            {statusRows.length === 0 ? (
+              <tr>
+                <td colSpan={5} className="py-10 text-center opacity-40">
+                  <span className="material-symbols-outlined text-4xl text-navy-300 mb-2 block">build</span>
+                  <p className="text-xs font-black uppercase tracking-widest text-navy-500">Sin tareas configuradas todavía en ningún modelo</p>
+                </td>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-navy-50">
-              {statusRows.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="py-10 text-center opacity-40 max-md:[&>*]:sticky max-md:[&>*]:left-0 max-md:[&>*]:w-[calc(100vw-5rem)] max-md:[&>*]:whitespace-normal">
-                    <span className="material-symbols-outlined text-4xl text-navy-300 mb-2 block">build</span>
-                    <p className="text-xs font-black uppercase tracking-widest text-navy-500">Sin tareas configuradas todavía en ningún modelo</p>
+            ) : (
+              statusRows.map((r) => (
+                <tr key={`${r.aircraftId}:${r.taskId}`} className="hover:bg-navy-50/40 transition-colors">
+                  <td className="px-6 py-2.5 text-xs font-bold text-navy whitespace-nowrap">{r.aircraftLabel}</td>
+                  <td className="px-6 py-2.5 text-xs font-semibold text-navy-500 whitespace-nowrap">{r.taskName}</td>
+                  <td className="px-6 py-2.5 text-xs font-semibold text-navy-500 whitespace-nowrap">{r.lastPerformedAt ? formatDate(r.lastPerformedAt) : 'Nunca'}</td>
+                  <td className="px-6 py-2.5 text-xs font-black text-navy-700 whitespace-nowrap">{restanteText(r)}</td>
+                  <td className="px-6 py-2.5 whitespace-nowrap">
+                    <StatusChip status={r.status} />
                   </td>
                 </tr>
-              ) : (
-                statusRows.map((r) => (
-                  <tr key={`${r.aircraftId}:${r.taskId}`} className="hover:bg-navy-50/40 transition-colors">
-                    <td className="px-6 py-2.5 text-xs font-bold text-navy whitespace-nowrap">{r.aircraftLabel}</td>
-                    <td className="px-6 py-2.5 text-xs font-semibold text-navy-500 whitespace-nowrap">{r.taskName}</td>
-                    <td className="px-6 py-2.5 text-xs font-semibold text-navy-500 whitespace-nowrap">{r.lastPerformedAt ? formatDate(r.lastPerformedAt) : 'Nunca'}</td>
-                    <td className="px-6 py-2.5 text-xs font-black text-navy-700 whitespace-nowrap">{restanteText(r)}</td>
-                    <td className="px-6 py-2.5 whitespace-nowrap">
-                      <StatusChip status={r.status} />
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+              ))
+            )}
+          </tbody>
+        </table>
+
+        {/* Móvil: una tarjeta por tarea */}
+        <div className="md:hidden p-4 space-y-3">
+          {statusRows.length === 0 ? (
+            <div className="py-10 text-center opacity-40">
+              <span className="material-symbols-outlined text-4xl text-navy-300 mb-2 block">build</span>
+              <p className="text-xs font-black uppercase tracking-widest text-navy-500">Sin tareas configuradas todavía en ningún modelo</p>
+            </div>
+          ) : (
+            statusRows.map((r) => (
+              <div key={`${r.aircraftId}:${r.taskId}`} className="rounded-2xl border border-navy-100 bg-white p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-navy truncate">{r.aircraftLabel}</p>
+                    <p className="text-xs font-semibold text-navy-400 truncate mt-0.5">{r.taskName}</p>
+                  </div>
+                  <StatusChip status={r.status} />
+                </div>
+                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-navy-500">
+                  <span><span className="text-navy-300">Último</span> {r.lastPerformedAt ? formatDate(r.lastPerformedAt) : 'Nunca'}</span>
+                  <span className="font-black text-navy-700"><span className="font-semibold text-navy-300">Restante</span> {restanteText(r)}</span>
+                </div>
+              </div>
+            ))
+          )}
         </div>
       </div>
 
@@ -678,79 +723,106 @@ export default function MantenimientoPage() {
           </form>
         )}
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left">
-            <thead>
-              <tr className="bg-navy-50/50 text-xs font-black text-navy-300 uppercase tracking-widest">
-                <th className="px-6 py-2.5">Aeronave</th>
-                <th className="px-6 py-2.5">Tipo</th>
-                <th className="px-6 py-2.5">Reportado</th>
-                <th className="px-6 py-2.5">Estado</th>
-                {isManager && <th className="px-6 py-2.5 text-right">Acción</th>}
+        {/* Escritorio: tabla */}
+        <table className="hidden md:table w-full text-left">
+          <thead>
+            <tr className="bg-navy-50/50 text-xs font-black text-navy-300 uppercase tracking-widest">
+              <th className="px-6 py-2.5">Aeronave</th>
+              <th className="px-6 py-2.5">Tipo</th>
+              <th className="px-6 py-2.5">Reportado</th>
+              <th className="px-6 py-2.5">Estado</th>
+              {isManager && <th className="px-6 py-2.5 text-right">Acción</th>}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-navy-50">
+            {incidents.length === 0 ? (
+              <tr>
+                <td colSpan={isManager ? 5 : 4} className="py-10 text-center opacity-40">
+                  <span className="material-symbols-outlined text-4xl text-navy-300 mb-2 block">report</span>
+                  <p className="text-xs font-black uppercase tracking-widest text-navy-500">Sin eventos inesperados reportados</p>
+                </td>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-navy-50">
-              {incidents.length === 0 ? (
-                <tr>
-                  <td colSpan={isManager ? 5 : 4} className="py-10 text-center opacity-40 max-md:[&>*]:sticky max-md:[&>*]:left-0 max-md:[&>*]:w-[calc(100vw-5rem)] max-md:[&>*]:whitespace-normal">
-                    <span className="material-symbols-outlined text-4xl text-navy-300 mb-2 block">report</span>
-                    <p className="text-xs font-black uppercase tracking-widest text-navy-500">Sin eventos inesperados reportados</p>
-                  </td>
-                </tr>
-              ) : (
-                incidents.map((i) => {
-                  const isEvaluating = evaluatingId === i.id;
-                  return (
-                    <Fragment key={i.id}>
-                      <tr className="hover:bg-navy-50/40 transition-colors">
-                        <td className="px-6 py-2.5 text-xs font-bold text-navy whitespace-nowrap">
-                          {i.aircraft?.model?.brand} {i.aircraft?.model?.model} — {i.aircraft?.serial_number}
-                        </td>
-                        <td className="px-6 py-2.5 text-xs font-semibold text-navy-500 whitespace-nowrap">{INCIDENT_TYPES.find((t) => t.key === i.type)?.label || i.type}</td>
-                        <td className="px-6 py-2.5 text-xs font-semibold text-navy-500 whitespace-nowrap">{formatDate(i.reported_at)} · {i.reporter?.full_name || '—'}</td>
-                        <td className="px-6 py-2.5 whitespace-nowrap">
-                          {i.evaluated ? (
-                            <Chip tone="bg-emerald-50 text-emerald-600 border-emerald-100">
-                              {EVALUATION_RESULTS.find((r) => r.key === i.evaluation_result)?.label.split(' — ')[0] || 'Evaluado'}
-                            </Chip>
-                          ) : (
-                            <Chip tone="bg-red-50 text-red-600 border-red-100">Sin evaluar</Chip>
+            ) : (
+              incidents.map((i) => {
+                const isEvaluating = evaluatingId === i.id;
+                return (
+                  <Fragment key={i.id}>
+                    <tr className="hover:bg-navy-50/40 transition-colors">
+                      <td className="px-6 py-2.5 text-xs font-bold text-navy whitespace-nowrap">
+                        {i.aircraft?.model?.brand} {i.aircraft?.model?.model} — {i.aircraft?.serial_number}
+                      </td>
+                      <td className="px-6 py-2.5 text-xs font-semibold text-navy-500 whitespace-nowrap">{INCIDENT_TYPES.find((t) => t.key === i.type)?.label || i.type}</td>
+                      <td className="px-6 py-2.5 text-xs font-semibold text-navy-500 whitespace-nowrap">{formatDate(i.reported_at)} · {i.reporter?.full_name || '—'}</td>
+                      <td className="px-6 py-2.5 whitespace-nowrap">
+                        {i.evaluated ? (
+                          <Chip tone="bg-emerald-50 text-emerald-600 border-emerald-100">
+                            {EVALUATION_RESULTS.find((r) => r.key === i.evaluation_result)?.label.split(' — ')[0] || 'Evaluado'}
+                          </Chip>
+                        ) : (
+                          <Chip tone="bg-red-50 text-red-600 border-red-100">Sin evaluar</Chip>
+                        )}
+                      </td>
+                      {isManager && (
+                        <td className="px-6 py-2.5 text-right whitespace-nowrap">
+                          {!i.evaluated && (
+                            <button type="button" onClick={() => (isEvaluating ? setEvaluatingId(null) : setEvaluatingId(i.id))} className="text-xs font-bold text-primary-600 hover:text-primary-700">
+                              {isEvaluating ? 'Cancelar' : 'Evaluar'}
+                            </button>
                           )}
                         </td>
-                        {isManager && (
-                          <td className="px-6 py-2.5 text-right whitespace-nowrap">
-                            {!i.evaluated && (
-                              <button type="button" onClick={() => (isEvaluating ? setEvaluatingId(null) : setEvaluatingId(i.id))} className="text-xs font-bold text-primary-600 hover:text-primary-700">
-                                {isEvaluating ? 'Cancelar' : 'Evaluar'}
-                              </button>
-                            )}
-                          </td>
-                        )}
-                      </tr>
-                      {isEvaluating && (
-                        <tr>
-                          <td colSpan={isManager ? 5 : 4} className="px-6 py-4 bg-navy-50/30">
-                            {i.description && <p className="text-xs text-navy-500 mb-3">"{i.description}"</p>}
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4">
-                              <Field as="select" label="Resultado de la evaluación" value={evalForm.evaluationResult} onChange={(e) => setEvalForm((f) => ({ ...f, evaluationResult: e.target.value }))}>
-                                {EVALUATION_RESULTS.map((r) => (
-                                  <option key={r.key} value={r.key}>{r.label}</option>
-                                ))}
-                              </Field>
-                              <Field label="Notas (opcional)" value={evalForm.evaluationNotes} onChange={(e) => setEvalForm((f) => ({ ...f, evaluationNotes: e.target.value }))} />
-                            </div>
-                            <Button type="button" onClick={() => handleEvaluateIncident(i.id)} disabled={busy} className="mt-1">
-                              {busy ? 'Guardando…' : 'Cerrar evaluación'}
-                            </Button>
-                          </td>
-                        </tr>
                       )}
-                    </Fragment>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
+                    </tr>
+                    {isEvaluating && (
+                      <tr>
+                        <td colSpan={isManager ? 5 : 4} className="px-6 py-4 bg-navy-50/30">{evalPanel(i)}</td>
+                      </tr>
+                    )}
+                  </Fragment>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+
+        {/* Móvil: una tarjeta por evento */}
+        <div className="md:hidden p-4 space-y-3">
+          {incidents.length === 0 ? (
+            <div className="py-10 text-center opacity-40">
+              <span className="material-symbols-outlined text-4xl text-navy-300 mb-2 block">report</span>
+              <p className="text-xs font-black uppercase tracking-widest text-navy-500">Sin eventos inesperados reportados</p>
+            </div>
+          ) : (
+            incidents.map((i) => {
+              const isEvaluating = evaluatingId === i.id;
+              return (
+                <div key={i.id} className="rounded-2xl border border-navy-100 bg-white overflow-hidden">
+                  <div className="p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <p className="text-sm font-bold text-navy min-w-0 truncate">{i.aircraft?.model?.brand} {i.aircraft?.model?.model} — {i.aircraft?.serial_number}</p>
+                      {i.evaluated ? (
+                        <Chip tone="bg-emerald-50 text-emerald-600 border-emerald-100">
+                          {EVALUATION_RESULTS.find((r) => r.key === i.evaluation_result)?.label.split(' — ')[0] || 'Evaluado'}
+                        </Chip>
+                      ) : (
+                        <Chip tone="bg-red-50 text-red-600 border-red-100">Sin evaluar</Chip>
+                      )}
+                    </div>
+                    <p className="mt-1 text-xs font-semibold text-navy-500">{INCIDENT_TYPES.find((t) => t.key === i.type)?.label || i.type}</p>
+                    <p className="mt-1 text-xs text-navy-400">{formatDate(i.reported_at)} · {i.reporter?.full_name || '—'}</p>
+                    {isManager && !i.evaluated && (
+                      <div className="mt-3 pt-3 border-t border-navy-50">
+                        <button type="button" onClick={() => (isEvaluating ? setEvaluatingId(null) : setEvaluatingId(i.id))} className="inline-flex items-center gap-1 text-xs font-bold text-primary-600 min-h-[40px]">
+                          <span className="material-symbols-outlined text-base">{isEvaluating ? 'close' : 'fact_check'}</span>
+                          {isEvaluating ? 'Cancelar' : 'Evaluar'}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                  {isEvaluating && <div className="px-4 pb-4 pt-3 border-t border-navy-50 bg-navy-50/30">{evalPanel(i)}</div>}
+                </div>
+              );
+            })
+          )}
         </div>
       </div>
 

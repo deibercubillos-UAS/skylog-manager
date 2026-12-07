@@ -33,13 +33,13 @@ const todayIso = () => new Date().toISOString().slice(0, 10);
 
 // Estado de la suscripción tal como lo vive el cliente: vigente, vencida (7 días de gracia) o en solo lectura.
 function subscriptionStatus(sub) {
-  if (!sub) return { label: 'Sin plan', tone: 'bg-navy-50 text-navy-500' };
-  if (!sub.expires_at) return { label: 'Sin vencimiento', tone: 'bg-emerald-50 text-emerald-700' };
+  if (!sub) return { label: 'Sin plan', tone: 'bg-navy-50 text-navy-500', dot: 'bg-navy-300' };
+  if (!sub.expires_at) return { label: 'Sin vencimiento', tone: 'bg-emerald-50 text-emerald-700', dot: 'bg-emerald-500' };
   const days = Math.round((Date.parse(`${sub.expires_at}T00:00:00Z`) - Date.parse(`${todayIso()}T00:00:00Z`)) / 86400000);
-  if (isOrgReadOnly({ plan: sub.plan, expiresAt: sub.expires_at })) return { label: `Solo lectura · venció hace ${-days} d`, tone: 'bg-red-50 text-red-700' };
-  if (days < 0) return { label: `Vencida hace ${-days} d (en gracia)`, tone: 'bg-amber-50 text-amber-700' };
-  if (days <= 7) return { label: `Vence en ${days} d`, tone: 'bg-amber-50 text-amber-700' };
-  return { label: `Vigente · ${days} d`, tone: 'bg-emerald-50 text-emerald-700' };
+  if (isOrgReadOnly({ plan: sub.plan, expiresAt: sub.expires_at })) return { label: `Solo lectura · venció hace ${-days} d`, tone: 'bg-red-50 text-red-700', dot: 'bg-red-500' };
+  if (days < 0) return { label: `Vencida hace ${-days} d (en gracia)`, tone: 'bg-amber-50 text-amber-700', dot: 'bg-amber-500' };
+  if (days <= 7) return { label: `Vence en ${days} d`, tone: 'bg-amber-50 text-amber-700', dot: 'bg-amber-500' };
+  return { label: `Vigente · ${days} d`, tone: 'bg-emerald-50 text-emerald-700', dot: 'bg-emerald-500' };
 }
 
 const LIMIT_ROWS = [['pilots', 'Pilotos'], ['aircraft', 'Aeronaves'], ['batteries', 'Baterías']];
@@ -71,7 +71,7 @@ function PlanChips({ sub }) {
       <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-navy-50 text-navy-500">
         {sub ? `${PLAN_LABELS[sub.plan] || sub.plan}${sub.billing ? ` · ${BILLING_LABELS[sub.billing] || sub.billing}` : ''}${sub.expires_at ? ` · ${String(sub.expires_at).slice(0, 10)}` : ''}${sub.limits_override ? ' · límites a medida' : ''}` : 'sin plan'}
       </span>
-      <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${status.tone}`}>{status.label}</span>
+      <span className={`inline-flex items-center gap-1.5 text-[11px] font-bold px-2 py-0.5 rounded-full ${status.tone}`}><span className={`w-1.5 h-1.5 rounded-full ${status.dot}`} />{status.label}</span>
     </span>
   );
 }
@@ -207,7 +207,7 @@ function OrgRow({ org, onChange, onError, onNotice }) {
                     </span>
                     <span className="flex items-center gap-2 shrink-0">
                       <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-navy-50 text-navy-500">{ROLE_LABELS[m.role] || m.role}</span>
-                      {!m.has_account && <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700">sin cuenta</span>}
+                      {!m.has_account && <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700"><span className="w-1.5 h-1.5 rounded-full bg-amber-500" />sin cuenta</span>}
                     </span>
                   </li>
                 ))}
@@ -399,7 +399,7 @@ function App({ onError, onNotice }) {
           <li key={r.id} className="px-4 py-2.5 text-sm flex flex-wrap items-center justify-between gap-2">
             <span className="font-bold text-navy">{r.version_name} <span className="font-normal text-navy-400">· código {r.version_code}{r.force_update ? ' · obligatoria' : ''}</span></span>
             <span className="flex items-center gap-2">
-              {r.is_current && <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">vigente</span>}
+              {r.is_current && <span className="inline-flex items-center gap-1.5 text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />vigente</span>}
               {r.apk_url && <a href={r.apk_url} download className="text-xs font-bold text-primary-700 hover:underline">Descargar</a>}
             </span>
           </li>

@@ -48,7 +48,7 @@ function PartnerCard({ partner, schools, onChange, onError, onNotice }) {
             {partner.type === 'escuela' ? 'Escuela' : 'Asesor'}{parent ? ` de ${parent.name}` : ''} · {partner.commission_pct}% · {partner.active_clients} cliente(s) · {partner.free_seats_used}/{partner.free_seats_limit ?? '∞'} gratis
           </p>
         </div>
-        <span className={`text-xs font-bold px-2 py-0.5 rounded-full shrink-0 ${partner.status === 'activo' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}`}>{partner.status}</span>
+        <span className={`inline-flex items-center gap-1.5 text-xs font-bold px-2 py-0.5 rounded-full shrink-0 ${partner.status === 'activo' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}`}><span className={`w-1.5 h-1.5 rounded-full ${partner.status === 'activo' ? 'bg-emerald-500' : 'bg-red-500'}`} />{partner.status}</span>
       </button>
 
       {open && (

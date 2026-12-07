@@ -116,7 +116,21 @@ export default function ImportarPage() {
               <Button type="button" onClick={() => send(false)} disabled={busy}>{busy ? 'Importando…' : `Importar ${totalNew} registro(s)`}</Button>
             )}
           </div>
-          <div className="overflow-x-auto">
+          {/* Móvil: una tarjeta por hoja */}
+          <div className="sm:hidden divide-y divide-navy-50">
+            {rows.map(([key, r]) => (
+              <div key={key} className="px-5 py-3">
+                <p className="text-sm font-semibold text-navy">{LABELS[key]}{!result.dryRun && key === 'tripulacion' && r.emailsSent != null ? <span className="text-xs font-normal text-navy-400"> · {r.emailsSent} correo(s)</span> : null}</p>
+                <div className="flex flex-wrap gap-x-4 gap-y-0.5 mt-1 text-xs">
+                  <span className="text-emerald-700 font-bold">{r.created} {result.dryRun ? 'se crearían' : 'creados'}</span>
+                  <span className="text-navy-500">{r.existing} ya existían</span>
+                  <span className={r.errors.length ? 'text-red-600 font-bold' : 'text-navy-300'}>{r.errors.length} con problemas</span>
+                </div>
+              </div>
+            ))}
+          </div>
+          {/* Escritorio: tabla */}
+          <div className="hidden sm:block overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-xs text-navy-400 border-b border-navy-100">

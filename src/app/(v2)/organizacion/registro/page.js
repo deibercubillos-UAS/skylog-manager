@@ -9,9 +9,9 @@ import { SectionHero, StatCard } from '../../_components/SectionHero';
 import { fetchDutyContext, pickOrganizationId } from '@/lib/v2/dutyContextClient';
 
 const ACTION = {
-  create: { label: 'Creación', cls: 'bg-emerald-50 text-emerald-700' },
-  update: { label: 'Edición', cls: 'bg-indigo-50 text-indigo-700' },
-  delete: { label: 'Eliminación', cls: 'bg-red-50 text-red-700' },
+  create: { label: 'Creación', cls: 'bg-emerald-50 text-emerald-700', dot: 'bg-emerald-500' },
+  update: { label: 'Edición', cls: 'bg-indigo-50 text-indigo-700', dot: 'bg-indigo-500' },
+  delete: { label: 'Eliminación', cls: 'bg-red-50 text-red-700', dot: 'bg-red-500' },
 };
 
 function csvCell(v) {
@@ -118,7 +118,26 @@ export default function RegistroPage() {
         </Field>
       </div>
 
-      <div className="bg-white rounded-[2rem] border border-navy-100 shadow-sm overflow-hidden">
+      {/* Móvil: una tarjeta por acción */}
+      <div className="sm:hidden space-y-2">
+        {shown.length === 0 ? (
+          <p className="py-8 text-center text-xs font-black uppercase tracking-widest text-navy-300">Sin acciones registradas</p>
+        ) : shown.map((e) => (
+          <div key={e.id} className="bg-white rounded-xl border border-navy-100 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-bold text-navy">{e.actor_name || '—'}</span>
+              <span className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${ACTION[e.action]?.cls || ''}`}>
+                <span className={`w-1.5 h-1.5 rounded-full ${ACTION[e.action]?.dot || 'bg-navy-300'}`} />
+                {ACTION[e.action]?.label || e.action}
+              </span>
+            </div>
+            <p className="text-xs text-navy-500 mt-1">{e.entity_label || '—'}</p>
+            <p className="text-[11px] text-navy-400 mt-1">{e.module} · {new Date(e.created_at).toLocaleString('es-CO', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>
+          </div>
+        ))}
+      </div>
+      {/* Escritorio: tabla */}
+      <div className="hidden sm:block bg-white rounded-[2rem] border border-navy-100 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left">
             <thead>
@@ -137,7 +156,7 @@ export default function RegistroPage() {
                 <tr key={e.id} className="hover:bg-navy-50/40">
                   <td className="px-6 py-2.5 text-xs text-navy-500 whitespace-nowrap">{new Date(e.created_at).toLocaleString('es-CO', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</td>
                   <td className="px-6 py-2.5 text-xs font-bold text-navy whitespace-nowrap">{e.actor_name || '—'}</td>
-                  <td className="px-6 py-2.5"><span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${ACTION[e.action]?.cls || ''}`}>{ACTION[e.action]?.label || e.action}</span></td>
+                  <td className="px-6 py-2.5"><span className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-full ${ACTION[e.action]?.cls || ''}`}><span className={`w-1.5 h-1.5 rounded-full ${ACTION[e.action]?.dot || 'bg-navy-300'}`} />{ACTION[e.action]?.label || e.action}</span></td>
                   <td className="px-6 py-2.5 text-xs font-semibold text-navy-500 whitespace-nowrap">{e.module}</td>
                   <td className="px-6 py-2.5 text-xs text-navy-500">{e.entity_label || '—'}</td>
                 </tr>

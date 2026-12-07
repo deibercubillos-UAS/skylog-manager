@@ -15,10 +15,10 @@ import { Button } from '@skylog/ui';
 import { fetchDutyContext, pickOrganizationId } from '@/lib/v2/dutyContextClient';
 
 const STATUS = {
-  pendiente: { label: 'Pendiente', cls: 'bg-navy-100 text-navy-500 border-navy-200' },
-  en_progreso: { label: 'En progreso', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
-  implementado: { label: 'Implementado', cls: 'bg-blue-50 text-blue-700 border-blue-200' },
-  verificado: { label: 'Verificado', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+  pendiente: { label: 'Pendiente', cls: 'bg-navy-100 text-navy-500 border-navy-200', dot: 'bg-navy-400' },
+  en_progreso: { label: 'En progreso', cls: 'bg-amber-50 text-amber-700 border-amber-200', dot: 'bg-amber-500' },
+  implementado: { label: 'Implementado', cls: 'bg-blue-50 text-blue-700 border-blue-200', dot: 'bg-blue-500' },
+  verificado: { label: 'Verificado', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200', dot: 'bg-emerald-500' },
 };
 const STATUS_ORDER = ['pendiente', 'en_progreso', 'implementado', 'verificado'];
 const TYPE_LABEL = { preventivo: 'Preventivo', mitigador: 'Mitigador', recuperacion: 'Recuperación' };
@@ -384,7 +384,7 @@ export default function MatrizPeligrosPage() {
                                   ))}
                                 </select>
                               ) : (
-                                <span className={`text-[11px] font-bold uppercase tracking-wide rounded-full border px-2.5 py-1 ${STATUS[c.status].cls}`}>{STATUS[c.status].label}</span>
+                                <span className={`inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide rounded-full border px-2.5 py-1 ${STATUS[c.status].cls}`}><span className={`w-1.5 h-1.5 rounded-full ${STATUS[c.status].dot}`} />{STATUS[c.status].label}</span>
                               )}
                               {isManager && (
                                 <button type="button" onClick={() => handleDeleteControl(c)} className="w-7 h-7 flex items-center justify-center rounded-full text-red-500 hover:bg-red-50" aria-label="Eliminar control">

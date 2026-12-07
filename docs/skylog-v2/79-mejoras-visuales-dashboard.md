@@ -19,7 +19,7 @@ decidió (6-dic-2026) **mantener el home como está**. Este documento es solo de
 | **Operación — Meteorología** | `/operacion/meteorologia` | ✅ Hecho | resalta datos fuera de umbral, selectores con ícono (`78623aec`) |
 | **Operación — Tiempos de servicio** | `/operacion/duty` | ✅ Hecho | gráficas de horas §100.540, selectores con ícono (`7b4162bb`, `f32c5dd0`) |
 | **SMS — Objetivos / Política / KPI-SPI / Tarjeta de riesgo** | `/sms/*` | ✅ Parcial | modal flotante del objetivo, política flotante, KPI vs SPI (`5f8bcfae`, `9c109684`, `8bcf5442`) |
-| **SMS — resto** (matriz de peligros, SRB/SAG, MOR/VOR, evaluación) | `/sms/*` | ⬜ Pendiente | — |
+| **SMS — resto** (matriz de peligros, riesgos, indicadores, mejora continua, reporte mensual, reportes y casos, asistente) | `/sms/*` | ✅ Hecho | ya eran card/grid (como Reportes): matriz-peligros peligros+controles en tarjetas, la matriz 5×5 de tolerabilidad se mantiene como grid con scroll (celdas 40px, leyenda con punto de color), indicadores ya usa puntos de color. Se añadió punto de color al chip de estado de los controles (matriz-peligros) y de los casos (reportes y casos, `CASE_STATUS_META`). mejora-continua/reporte-mensual/asistente son formularios/listas sin tablas (siguiente commit) |
 | **Flota & Equipo — Aeronaves** | `/flota` | ✅ Hecho | tarjetas en móvil (sin scroll horizontal), chip de estado con punto de color, panel de edición reutilizable (`7975c48f`) |
 | **Flota & Equipo — Equipo** | `/flota/equipo` | ✅ Hecho | tarjetas en móvil, chip «Sin existencias» (`1a35e2b3`) |
 | **Flota & Equipo — Mantenimiento** | `/flota/mantenimiento` | ✅ Hecho | chips de estado con punto de color; tarjetas en móvil para «Vencimientos por aeronave» y «Eventos inesperados»; las tablas de log y de tareas del programa quedan con scroll propio (de escritorio) (`e4751c04`, siguiente) |
@@ -38,8 +38,8 @@ decidió (6-dic-2026) **mantener el home como está**. Este documento es solo de
 ## Orden propuesto
 1. Flota & Equipo (flota, equipo, mantenimiento, baterías, tripulación) ← **✅ completo**
 2. Reportes ← **✅ completo**
-3. SMS (resto) ← **siguiente**
-4. El resto (capacitación, listas, manuales, pólizas, proveedores, aerocivil, cotizaciones)
+3. SMS (resto) ← **✅ completo**
+4. El resto (capacitación, listas, manuales, pólizas, proveedores, aerocivil, cotizaciones) ← **siguiente**
 
 ## Mejoras funcionales recientes (no visuales, para referencia)
 - `/plataforma` (superadmin): al expandir una organización se listan sus cuentas inscritas

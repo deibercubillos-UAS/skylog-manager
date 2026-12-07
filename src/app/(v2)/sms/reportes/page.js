@@ -51,7 +51,7 @@ function ReportCard({ report, isAnalyst, organizationId, onAnalyze, onFile, onOp
           <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${routeMeta.soft}`}>{routeMeta.label}</span>
           <span className="text-xs font-semibold text-navy-500">{SEVERITY_LABELS[report.severity]}</span>
           {report.confidentiality_level === 'confidencial' && <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-violet-100 text-violet-700">Confidencial{report.identity_redacted ? ' · identidad protegida' : ''}</span>}
-          {kase && <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${CASE_STATUS_META[kase.status]?.soft || 'bg-navy-100 text-navy-600'}`}>Caso: {CASE_STATUS_META[kase.status]?.label || kase.status}</span>}
+          {kase && <span className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full ${CASE_STATUS_META[kase.status]?.soft || 'bg-navy-100 text-navy-600'}`}>{CASE_STATUS_META[kase.status]?.dot && <span className={`w-1.5 h-1.5 rounded-full ${CASE_STATUS_META[kase.status].dot}`} />}Caso: {CASE_STATUS_META[kase.status]?.label || kase.status}</span>}
         </div>
         <p className="text-[11px] text-navy-300 shrink-0">Registrado {fmtDateTime(report.created_at)}</p>
       </div>
@@ -374,7 +374,10 @@ export default function SmsReportesPage() {
                       <p className="text-sm font-semibold text-navy truncate">{c.sms_reports?.description}</p>
                       <p className="text-[11px] text-navy-400 mt-0.5">{actions.length ? `${actions.length - pending}/${actions.length} acciones completadas` : 'Sin acciones correctivas'}</p>
                     </div>
-                    <span className={`text-xs font-bold px-2.5 py-1 rounded-full shrink-0 ${meta.soft}`}>{meta.label}</span>
+                    <span className={`inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full shrink-0 ${meta.soft}`}>
+                      <span className={`w-1.5 h-1.5 rounded-full ${meta.dot}`} />
+                      {meta.label}
+                    </span>
                   </a>
                 );
               })}

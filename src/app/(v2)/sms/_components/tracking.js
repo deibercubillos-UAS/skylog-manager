@@ -11,9 +11,9 @@ export const ROUTE_META = {
 };
 
 export const CASE_STATUS_META = {
-  abierto: { label: 'Abierto', soft: 'bg-red-100 text-red-700' },
-  en_analisis: { label: 'En análisis', soft: 'bg-amber-100 text-amber-700' },
-  cerrado: { label: 'Cerrado', soft: 'bg-emerald-100 text-emerald-700' },
+  abierto: { label: 'Abierto', soft: 'bg-red-100 text-red-700', dot: 'bg-red-500' },
+  en_analisis: { label: 'En análisis', soft: 'bg-amber-100 text-amber-700', dot: 'bg-amber-500' },
+  cerrado: { label: 'Cerrado', soft: 'bg-emerald-100 text-emerald-700', dot: 'bg-emerald-500' },
 };
 
 export const AUTO_SOURCE_LABELS = {

@@ -69,6 +69,7 @@ Punto de entrada único del proyecto. **Todo documento nuevo se registra aquí.*
 | [`46-sincronizacion-nube-dji.md`](46-sincronizacion-nube-dji.md) | **Sincronizar vuelos desde la nube de DJI** (RC 2): plan, riesgos informados al piloto, diseño seguro y bloqueos (sin código) |
 | [`46a-sincronizacion-dji-sesion-local.md`](46a-sincronizacion-dji-sesion-local.md) | Mensaje para una sesión local, lo verificado, pruebas de factibilidad (nube DJI, video RTMP, log del RC 2) e informe a devolver |
 | [`78-dashboards-por-rol.md`](78-dashboards-por-rol.md) | **Dashboard `/inicio` role-aware** — un panel por rol (piloto, jefe de pilotos, gerente SMS, gerente general) con KPIs, alertas accionables y acciones rápidas. Plan por fases F0–F4; **empieza por Piloto; no se sube a `main` hasta aprobar todos los roles** (2026-11-25) | 🔄 |
+| [`79-mejoras-visuales-dashboard.md`](79-mejoras-visuales-dashboard.md) | **Pasada visual del dashboard** — seguimiento por sección (Inicio y Operación = hechos; Flota en curso; resto pendiente). Identidad BitaFly, anti-IA, sin inventar datos (V1), sin tocar lógica (2026-12-06) | 🔄 |
 
 ## 5 · Ejecución
 

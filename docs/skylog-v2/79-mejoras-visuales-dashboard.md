@@ -1,0 +1,48 @@
+# 79 · Mejoras visuales del dashboard (seguimiento)
+
+Registro del avance de la **pasada visual** de las secciones internas de la app (grupo `(v2)`).
+Objetivo: identidad BitaFly consistente (naranja `#ec5b13`, navy `#1A202C`, ocean `#1d7fbf`;
+`font-lexend` títulos, Public Sans cuerpo, Exo 2 italic solo en el wordmark), con principios
+anti-IA y **sin inventar datos** (regla V1) ni tocar la lógica.
+
+No confundir con el rediseño del **home público** (`/`): esa prueba vive en `/v3` y el usuario
+decidió (6-dic-2026) **mantener el home como está**. Este documento es solo del **dashboard**.
+
+## Estado por sección
+
+| Sección | Ruta | Estado | Evidencia / notas |
+|---|---|---|---|
+| **Inicio (tablero por rol)** | `/inicio` | ✅ Hecho | dashboards por rol + loader de marca BitaFly (`1249c12b`, `236551be`) |
+| **Operación — Bitácora** | `/operacion/bitacora` | ✅ Hecho | rediseño sobrio, filtros en pastilla, selectores, replay (`e5de666b`, `46881349`, `c83127e5`) |
+| **Operación — Programación** | `/operacion/programacion` | ✅ Hecho | pulido sobrio, calendario móvil, botón flotante, selectores (`77bae4b2`, `85e006a5`, `550613aa`) |
+| **Operación — Despacho** | `/operacion/despacho` | ✅ Hecho | pulido sobrio, tarjeta de riesgo GO/NO-GO (`c72c2af9`, `806da638`) |
+| **Operación — Meteorología** | `/operacion/meteorologia` | ✅ Hecho | resalta datos fuera de umbral, selectores con ícono (`78623aec`) |
+| **Operación — Tiempos de servicio** | `/operacion/duty` | ✅ Hecho | gráficas de horas §100.540, selectores con ícono (`7b4162bb`, `f32c5dd0`) |
+| **SMS — Objetivos / Política / KPI-SPI / Tarjeta de riesgo** | `/sms/*` | ✅ Parcial | modal flotante del objetivo, política flotante, KPI vs SPI (`5f8bcfae`, `9c109684`, `8bcf5442`) |
+| **SMS — resto** (matriz de peligros, SRB/SAG, MOR/VOR, evaluación) | `/sms/*` | ⬜ Pendiente | — |
+| **Flota & Equipo — Aeronaves** | `/flota` | ⬜ Pendiente | ya usa SectionHero/StatCard; falta pasada de pulido |
+| **Flota & Equipo — Equipo** | `/flota/equipo` | ⬜ Pendiente | — |
+| **Flota & Equipo — Mantenimiento** | `/flota/mantenimiento` | ⬜ Pendiente | — |
+| **Flota & Equipo — Baterías** | `/flota/baterias` | ⬜ Pendiente | — |
+| **Flota & Equipo — Tripulación** | `/flota/tripulacion` | ⬜ Pendiente | — |
+| **Reportes** | `/reportes` | ⬜ Pendiente | — |
+| **Capacitación** | `/capacitacion` | ⬜ Pendiente | — |
+| **Listas de chequeo** | `/listas-de-chequeo` | ⬜ Pendiente | — |
+| **Manuales** | `/manuales` | ⬜ Pendiente | — |
+| **Pólizas** | `/polizas` | ⬜ Pendiente | — |
+| **Proveedores** | `/proveedores` | ⬜ Pendiente | — |
+| **AeroCivil** | `/aerocivil` | ⬜ Pendiente | — |
+| **Cotizaciones** | `/cotizaciones` | ⬜ Pendiente | funciona; sin pasada visual |
+| **Organización / Perfil / Suscripción / Admin** | varias | ⬜ Pendiente | — |
+
+## Orden propuesto
+1. Flota & Equipo (flota, equipo, mantenimiento, baterías, tripulación) ← **en curso**
+2. Reportes
+3. SMS (resto)
+4. El resto (capacitación, listas, manuales, pólizas, proveedores, aerocivil, cotizaciones)
+
+## Mejoras funcionales recientes (no visuales, para referencia)
+- `/plataforma` (superadmin): al expandir una organización se listan sus cuentas inscritas
+  (nombre · correo · rol · «sin cuenta»). Solo lectura (`b900c29c`).
+
+> Marcar cada sección con ✅ al terminar su pasada y anotar el commit.

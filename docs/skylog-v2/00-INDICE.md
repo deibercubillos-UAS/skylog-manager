@@ -84,6 +84,8 @@ Punto de entrada único del proyecto. **Todo documento nuevo se registra aquí.*
 | [`61-analisis-completo-2026-11-17.md`](61-analisis-completo-2026-11-17.md) | **Análisis completo de la aplicación** (fallas, seguridad, lo que estaba a medias) con el estado de cada hallazgo |
 | [`77-publicacion-google-play.md`](77-publicacion-google-play.md) | **Publicación en Google Play** — ficha de la tienda, Seguridad de los Datos y pasos de subida (AAB firmado del sabor `play`) | 120 | 🔄 |
 | [`80-publicacion-ios-appstore.md`](80-publicacion-ios-appstore.md) | **Publicación en App Store (iOS)** — app APROBADA (6-dic-2026, "Ready for Distribution"); bloqueantes resueltos (borrado de cuenta ✅, cuenta demo ✅) e info de App Review | ✅ |
+| [`../marca/manual-de-marca.md`](../marca/manual-de-marca.md) | **Manual de marca** — logo/wordmark (Exo 2 italic), paleta, tipografía, lenguaje visual, foto, tono de voz y checklist de aprobación | ✅ |
+| [`../marca/contexto-publicidad.md`](../marca/contexto-publicidad.md) | **Contexto para IA de publicidad** — un solo .md autosuficiente (producto + planes + marca + reglas) para pegar en Gemini y desarrollar pauta | ✅ |
 
 **Leyenda**: ✅ completo · 🔄 migrado, pendiente de rehacer bajo el enfoque de reconstrucción · ⬜ no iniciado · ⏸ omitido por ahora
 

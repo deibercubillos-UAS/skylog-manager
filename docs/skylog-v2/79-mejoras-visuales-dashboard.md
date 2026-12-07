@@ -20,7 +20,7 @@ decidió (6-dic-2026) **mantener el home como está**. Este documento es solo de
 | **Operación — Tiempos de servicio** | `/operacion/duty` | ✅ Hecho | gráficas de horas §100.540, selectores con ícono (`7b4162bb`, `f32c5dd0`) |
 | **SMS — Objetivos / Política / KPI-SPI / Tarjeta de riesgo** | `/sms/*` | ✅ Parcial | modal flotante del objetivo, política flotante, KPI vs SPI (`5f8bcfae`, `9c109684`, `8bcf5442`) |
 | **SMS — resto** (matriz de peligros, SRB/SAG, MOR/VOR, evaluación) | `/sms/*` | ⬜ Pendiente | — |
-| **Flota & Equipo — Aeronaves** | `/flota` | ⬜ Pendiente | ya usa SectionHero/StatCard; falta pasada de pulido |
+| **Flota & Equipo — Aeronaves** | `/flota` | ✅ Hecho | tarjetas en móvil (sin scroll horizontal), chip de estado con punto de color, panel de edición reutilizable (`7975c48f`) |
 | **Flota & Equipo — Equipo** | `/flota/equipo` | ⬜ Pendiente | — |
 | **Flota & Equipo — Mantenimiento** | `/flota/mantenimiento` | ⬜ Pendiente | — |
 | **Flota & Equipo — Baterías** | `/flota/baterias` | ⬜ Pendiente | — |

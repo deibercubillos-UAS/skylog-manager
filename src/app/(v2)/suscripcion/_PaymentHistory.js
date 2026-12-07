@@ -39,7 +39,22 @@ export default function PaymentHistory({ organizationId }) {
         {!error && payments === null && <p className="text-sm text-navy-400">Cargando…</p>}
         {payments && payments.length === 0 && <p className="text-sm text-navy-400">Aún no hay pagos registrados. Aparecerán aquí después de tu primer cobro.</p>}
         {payments && payments.length > 0 && (
-          <div className="overflow-x-auto">
+          <>
+          {/* Móvil: una tarjeta por pago */}
+          <div className="sm:hidden space-y-2">
+            {payments.map((p) => (
+              <div key={p.id} className="rounded-xl border border-navy-100 p-3">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-sm font-semibold text-navy">{new Date(p.paid_at).toLocaleDateString('es-CO', { day: '2-digit', month: 'short', year: 'numeric' })}</span>
+                  <span className="text-sm font-bold text-navy whitespace-nowrap">{money(p.amount_cop)}</span>
+                </div>
+                <p className="text-xs text-navy-500 mt-0.5">{PLAN[p.plan] || p.plan} · {BILLING[p.billing] || p.billing}</p>
+                <p className="text-[11px] text-navy-400 font-mono mt-1 break-all">{p.transaction_id}</p>
+              </div>
+            ))}
+          </div>
+          {/* Escritorio: tabla */}
+          <div className="hidden sm:block overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-xs text-navy-400 border-b border-navy-100">
@@ -63,6 +78,7 @@ export default function PaymentHistory({ organizationId }) {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
     </div>

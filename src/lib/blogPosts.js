@@ -2304,6 +2304,101 @@ export const BLOG_POSTS = [
 <p><a href="/registro">Empieza gratis y lleva tu operación al siguiente nivel →</a></p>
 `,
   },
+
+  // ─── Mantenimiento preventivo para flotas ─────────────────────────────────
+  {
+    slug:            'guia-mantenimiento-preventivo-drones-flotas',
+    title:           'Mantenimiento preventivo para drones comerciales: cómo estructurar el plan de una flota profesional',
+    metaTitle:       'Mantenimiento Preventivo de Drones Comerciales: Guía para Flotas | BitaFly',
+    metaDescription: 'Aprende a estructurar un plan de mantenimiento mayor y menor para flotas de drones bajo norma RAC 100. Ciclos de batería, horas de vuelo y trazabilidad.',
+    publishedAt:     '2026-12-07',
+    updatedAt:       '2026-12-07',
+    readingTime:     6,
+    category:        'Operaciones',
+    keywords:        ['mantenimiento preventivo drones', 'flota de drones comercial', 'mantenimiento mayor y menor UAS', 'ciclos de batería dron', 'trazabilidad RAC 100 flota', 'bloqueo de despacho dron'],
+    excerpt:         'A medida que una empresa pasa de un dron a una flota, el mantenimiento deja de ser intuitivo y se vuelve un pilar del SMS. Así se estructura un programa preventivo riguroso bajo la RAC 100.',
+    coverAlt:        'Mantenimiento preventivo de flotas de drones comerciales RAC 100 Colombia',
+    body: `
+<p>En la operación recreativa, un tornillo flojo o una batería degradada terminan en un susto o en un gasto de bolsillo. En una empresa de topografía, agronomía de precisión o inspección de infraestructura, una falla mecánica en vuelo compromete una carga de pago de miles de dólares, detiene un contrato en campo y expone a la compañía a incidentes reportables ante la Aerocivil.</p>
+
+<p>A medida que una empresa pasa de operar un único equipo a gestionar una <strong>flota de tres, cinco o diez aeronaves no tripuladas (UAS)</strong>, el mantenimiento deja de ser una tarea intuitiva del piloto y se convierte en un pilar del <strong>Sistema de Gestión de Seguridad Operacional (SMS)</strong>.</p>
+
+<p>Bajo los lineamientos del <strong>RAC 100</strong> de la UAEAC, la trazabilidad mecánica no es opcional: cada hora en el aire debe respaldarse con registros claros de inspección, reemplazo de componentes y calibración. A continuación, desglosamos las pautas críticas para diseñar un programa preventivo riguroso.</p>
+
+<div class="stats-row">
+  <div class="stat-item"><div class="num">2</div><div class="lbl">Niveles de intervención: menor y mayor</div></div>
+  <div class="stat-item"><div class="num">60%</div><div class="lbl">De los fallos en campo vienen de baterías</div></div>
+  <div class="stat-item"><div class="num">0,05 V</div><div class="lbl">Desviación entre celdas que ya indica degradación</div></div>
+</div>
+
+<h2>1. La frontera operativa: mantenimiento menor vs. mantenimiento mayor</h2>
+<p>Uno de los errores más comunes en la gestión de flotas es tratar todas las intervenciones por igual. El estándar aeronáutico exige separar claramente las rutinas de campo de las intervenciones de taller especializado.</p>
+
+<h3>Mantenimiento menor (nivel operativo / piloto)</h3>
+<p>Son las revisiones rutinarias que realiza el Piloto al Mando (PIC) o el técnico de línea antes y después de cada jornada:</p>
+<ul>
+  <li><strong>Inspección visual de integridad:</strong> microfisuras en brazos, tren de aterrizaje y chasis.</li>
+  <li><strong>Estado de motopropulsores y hélices:</strong> balance, bordes mellados, acumulación de polvo o juego axial en los rodamientos.</li>
+  <li><strong>Limpieza de contactos y puertos:</strong> sensores ópticos, módulos RTK y conectores de batería libres de humedad, sulfatación o barro.</li>
+  <li><strong>Calibración de sensores:</strong> IMU, brújula y sistemas anticolisión según el entorno de operación.</li>
+</ul>
+
+<h3>Mantenimiento mayor (nivel técnico / taller especializado)</h3>
+<p>Intervenciones profundas programadas por umbrales de horas o tiempo calendario (por ejemplo, cada 100, 200 o 300 horas según el manual del fabricante DJI, Autel, etc.):</p>
+<ul>
+  <li>Reemplazo mandatorio de motores o brazos por fatiga estructural.</li>
+  <li>Desensamble para inspección de tarjetas internas, cableado plano (<em>ribbon cables</em>) y amortiguadores del gimbal.</li>
+  <li>Actualización controlada de firmware y pruebas de banco de potencia.</li>
+</ul>
+
+<div class="callout important">
+  <svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M5 19h14a2 2 0 001.84-2.75L13.74 4a2 2 0 00-3.48 0L3.16 16.25A2 2 0 005 19z"/></svg>
+  <div class="callout-body"><strong>Requisito regulatorio:</strong> las intervenciones de mantenimiento mayor deben ser certificadas por personal calificado o talleres autorizados y archivadas en la hoja de vida de la aeronave.</div>
+</div>
+
+<h2>2. El control real de horas: adiós al cálculo "a ojo"</h2>
+<p>En una flota activa, los pilotos suelen estimar las horas de vuelo redondeando tiempos: "volamos 4 horas hoy". En la realidad de la telemetría, el dron estuvo en el aire 2 horas y 43 minutos.</p>
+
+<p>Multiplique ese desfase a lo largo de seis meses y sus intervalos de mantenimiento estarán desfasados por decenas de horas. Si adelanta el mantenimiento sin necesidad, desperdicia presupuesto y vida útil de repuestos. Si lo atrasa, vuela con fatiga de material no detectada.</p>
+
+<div class="callout tip">
+  <svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+  <div class="callout-body"><strong>Buena práctica:</strong> las horas de fuselaje deben provenir directamente de los registros de telemetría (logs de vuelo del controlador, como el DJI RC Plus). Vincular el mantenimiento a los logs oficiales de la aeronave hace que las alertas se disparen con exactitud milimétrica. <a href="/blog/replay-gps-analizar-vuelos-drone">Así se analizan los vuelos a partir del log →</a></p></div>
+</div>
+
+<h2>3. Gestión avanzada de baterías: el componente más crítico de la flota</h2>
+<p>Las baterías de polímero o ion de litio (LiPo/Li-Ion) representan más del 60% de los fallos técnicos imprevistos en campo. Gestionar un banco de 20 o 30 baterías requiere un protocolo estricto:</p>
+<ul>
+  <li><strong>Serialización individual:</strong> cada batería identificada con un código único (ej. <code>BAT-M300-01</code>). Jamás opere baterías "anónimas".</li>
+  <li><strong>Emparejamiento por sets:</strong> en equipos de dos baterías simultáneas (serie DJI Matrice), úselas y cárguelas siempre juntas para que mantengan la misma curva de resistencia interna y número de ciclos.</li>
+  <li><strong>Control estricto de ciclos:</strong> más allá del porcentaje de carga, monitoree las descargas y el delta de voltaje entre celdas. Una desviación superior a <strong>0,05 V</strong> en reposo es señal de degradación.</li>
+  <li><strong>Almacenamiento térmico:</strong> evite dejarlas al 100% en vehículos bajo el sol colombiano. Programe la autodescarga entre 2 y 5 días para evitar hinchamiento.</li>
+</ul>
+
+<h2>4. Payloads y cargas de pago: la inversión que pocos inspeccionan</h2>
+<p>Un dron comercial suele ser el vehículo de un sensor más costoso: cámaras térmicas, sensores LiDAR, cámaras multiespectrales o gimbales de zoom óptico. El programa de mantenimiento de la flota debe incluir el subsistema de carga de pago:</p>
+<ul>
+  <li>Revisión de los amortiguadores de goma del <em>damper</em> (el caucho se cristaliza con la radiación UV).</li>
+  <li>Limpieza con paños ópticos y alcohol isopropílico de lentes y domos de sensores.</li>
+  <li>Inspección del anclaje rápido del gimbal y los pines de conexión eléctrica.</li>
+</ul>
+
+<h2>5. La barrera definitiva: bloqueo de despacho operativo</h2>
+<p>Tener una hoja de cálculo con alertas en amarillo o rojo no sirve de nada si el piloto en campo no la consulta antes de despegar. En aviación no tripulada profesional, la mejor práctica es la <strong>seguridad activa</strong>:</p>
+
+<div class="callout warning">
+  <svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"/></svg>
+  <div class="callout-body">Si una aeronave alcanza su límite de horas para mantenimiento preventivo, el sistema debe <strong>bloquear automáticamente el despacho</strong> de la orden de vuelo. Ningún piloto debería poder seleccionar un dron no apto en el flujo de prevuelo hasta que el técnico u operador cierre la orden de mantenimiento con su evidencia técnica.</div>
+</div>
+
+<h2>Conclusión: de la improvisación a la trazabilidad RAC 100</h2>
+<p>El mantenimiento preventivo no es un costo de taller; es el seguro de vida de los contratos de su empresa y la garantía de que su flota se mantendrá volando de forma rentable y segura.</p>
+
+<p>En BitaFly diseñamos el módulo de <strong>Flota</strong> pensando en esta realidad: permite configurar intervalos de mantenimiento mayor y menor, rastrea ciclos de baterías automáticamente mediante la importación de logs DJI y restringe el despacho en campo (incluso desde la pantalla del DJI RC Plus) cuando un equipo requiere servicio. <a href="/blog/gestion-flota-drones-colombia">Lee también cómo gestionar una flota de drones en Colombia →</a></p>
+
+<p>Mantenga su flota al día y lista para responder ante la Aerocivil. <a href="https://bitafly.com/">Conozca más en bitafly.com →</a></p>
+`,
+  },
 ];
 
 /** Retorna un post por slug, o undefined si no existe */

@@ -1289,6 +1289,7 @@ export const BLOG_POSTS = [
 <h2>Cómo Bitafly automatiza el mantenimiento</h2>
 <p>Bitafly suma automáticamente las horas de cada vuelo al totalizador de la aeronave. Cuando se acerca el umbral de mantenimiento (configurable, por defecto 200 horas o 6 meses), el sistema envía una <strong>alerta automática</strong> al administrador y bloquea el despacho de esa aeronave hasta que se registre el mantenimiento.</p>
 <p>El registro genera el <strong>F-MNT-003 en PDF</strong> con todos los campos de la RAC 100, listo para adjuntar en caso de auditoría.</p>
+<p>¿Gestionas varias aeronaves? Lee también nuestra <a href="/blog/guia-mantenimiento-preventivo-drones-flotas">guía de mantenimiento preventivo para flotas profesionales</a>, con el detalle de mantenimiento mayor vs. menor, gestión de baterías por sets y bloqueo de despacho.</p>
 <p><a href="/mantenimiento-drones">Ver el módulo de mantenimiento de Bitafly →</a></p>
 <p><a href="/registro">Comenzar gratis — sin tarjeta de crédito →</a></p>
 `,

@@ -683,3 +683,82 @@ export async function generateEtaReportPdf(items, { orgName, logoUrl, format }) 
   drawFooterNote(doc, 'Instantánea (sin rango de fechas)');
   doc.save(`eta-${slugify(orgName)}.pdf`);
 }
+
+// SMS — Indicadores (SPI/KPI) y sus avances mensuales. Incluye todo lo cargado:
+// un indicador sin datos o con ceros igual aparece (su tabla de avances queda
+// vacía o con el cero tal cual, no se omite ni se fabrica nada).
+const MEASUREMENT_LABELS_PDF = {
+  rate_cycles: 'Tasa por mil ciclos de vuelo',
+  rate_other: 'Tasa por otro denominador',
+  count: 'Conteo (número)',
+  percentage: 'Porcentaje (%)',
+};
+const DENOMINATOR_LABELS_PDF = { ciclos_vuelo: 'Ciclos de vuelo', horas_vuelo: 'Horas de vuelo', horas_hombre: 'Horas-hombre', operaciones: 'Operaciones' };
+const MONTHS_PDF = ['', 'Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+function indicatorTargetText(ind) {
+  if (ind.target_type === 'fixed') {
+    if (ind.target_value == null) return '—';
+    return `${ind.target_direction === 'higher_better' ? '≥' : '≤'} ${ind.target_value}`;
+  }
+  if (ind.expected_improvement_pct != null) return `Mejora ${Math.round(ind.expected_improvement_pct * 100)}%`;
+  return '—';
+}
+
+export async function generateIndicatorsReportPdf(indicators, monthly, { orgName, logoUrl, format }) {
+  const { doc, startY } = await baseDoc({ orgName, logoUrl, format, title: 'Indicadores de Seguridad (SPI/KPI)', subtitle: 'Catálogo y avances mensuales' });
+  const inds = indicators || [];
+  const byInd = new Map();
+  for (const r of monthly || []) {
+    if (!byInd.has(r.indicator_id)) byInd.set(r.indicator_id, []);
+    byInd.get(r.indicator_id).push(r);
+  }
+
+  autoTable(doc, {
+    startY,
+    head: [['TIPO', 'NOMBRE', 'CÓMO SE MIDE', 'DENOMINADOR', 'META', 'ACTIVO', 'MESES CON DATOS']],
+    body: inds.map((ind) => [
+      ind.is_official ? 'SPI' : 'KPI',
+      ind.name,
+      MEASUREMENT_LABELS_PDF[ind.measurement_type] || MEASUREMENT_LABELS_PDF.rate_cycles,
+      ind.measurement_type === 'rate_other' ? DENOMINATOR_LABELS_PDF[ind.denominator_unit] || '—' : '—',
+      indicatorTargetText(ind),
+      ind.active ? 'Sí' : 'No',
+      String((byInd.get(ind.id) || []).length),
+    ]),
+    styles: TABLE_STYLES,
+    headStyles: HEAD_STYLES,
+    margin: { left: 10, right: 10 },
+  });
+
+  let y = doc.lastAutoTable.finalY + 8;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9);
+  doc.setTextColor(26, 32, 44);
+  doc.text('AVANCES MENSUALES CARGADOS', 10, y);
+  y += 3;
+  const avances = [];
+  for (const ind of inds) {
+    for (const r of byInd.get(ind.id) || []) {
+      avances.push([
+        ind.is_official ? 'SPI' : 'KPI',
+        ind.name,
+        String(r.year),
+        MONTHS_PDF[r.month] || String(r.month),
+        r.events ?? '—',
+        r.denominator_value ?? '—',
+        String(r.value ?? r.rate ?? '—'),
+      ]);
+    }
+  }
+  autoTable(doc, {
+    startY: y,
+    head: [['TIPO', 'INDICADOR', 'AÑO', 'MES', 'NUMERADOR / EVENTOS', 'DENOMINADOR', 'VALOR']],
+    body: avances.length ? avances : [['—', 'Sin avances mensuales cargados todavía', '—', '—', '—', '—', '—']],
+    styles: TABLE_STYLES,
+    headStyles: HEAD_STYLES,
+    margin: { left: 10, right: 10 },
+  });
+
+  drawFooterNote(doc, 'Instantánea (incluye indicadores sin datos y valores en cero)');
+  doc.save(`indicadores-sms-${slugify(orgName)}.pdf`);
+}

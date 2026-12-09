@@ -18,6 +18,7 @@ import { SectionHero, StatCard } from '../../_components/SectionHero';
 import { Field, Button } from '@skylog/ui';
 import { MONTH_LABELS, DEFENSE_TYPE_LABELS } from '@/lib/safetyIndicatorStats';
 import { fetchDutyContext, pickOrganizationId } from '@/lib/v2/dutyContextClient';
+import { generateIndicatorsReportPdf } from '@/lib/v2/reportGenerators';
 
 const now = new Date();
 const CURRENT_YEAR = now.getFullYear();
@@ -549,6 +550,7 @@ export default function IndicadoresPage() {
   const [expandedId, setExpandedId] = useState(null);
   const [tab, setTab] = useState('spi'); // 'spi' (oficiales) | 'kpi' (propios) — pestañas para no mezclarlos
 
+  const [pdfBusy, setPdfBusy] = useState(false);
   const [cycles, setCycles] = useState([]);
   const [cycleForm, setCycleForm] = useState({ year: CURRENT_YEAR, month: CURRENT_MONTH, cycles: '' });
   const [cycleBusy, setCycleBusy] = useState(false);
@@ -611,6 +613,24 @@ export default function IndicadoresPage() {
       else setError(data.error);
     } finally {
       setSeedBusy(false);
+    }
+  }
+
+  async function handleDownloadPdf() {
+    setPdfBusy(true);
+    try {
+      const res = await fetch(`/api/sms/indicators/export?organizationId=${organizationId}&as=json`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'No se pudo preparar el reporte');
+      await generateIndicatorsReportPdf(data.indicators, data.monthly, {
+        orgName: currentOrg?.name,
+        logoUrl: currentOrg?.logoUrl,
+        format: { code: 'SMS-IND', version: '1.0' },
+      });
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setPdfBusy(false);
     }
   }
 
@@ -749,14 +769,26 @@ export default function IndicadoresPage() {
           </div>
           <div className="flex items-center gap-2 shrink-0">
             {(officialCount > 0 || ownCount > 0) && (
-              <a
-                href={`/api/sms/indicators/export?organizationId=${organizationId}`}
-                className="flex items-center gap-1.5 bg-navy-50 hover:bg-navy-100 text-navy-700 px-3 py-2 rounded-xl text-xs font-bold transition-colors"
-                title="Descargar los indicadores y sus avances mensuales en Excel (incluye los que están en cero o sin datos)"
-              >
-                <span className="material-symbols-outlined text-[16px]">download</span>
-                Descargar Excel
-              </a>
+              <>
+                <button
+                  type="button"
+                  onClick={handleDownloadPdf}
+                  disabled={pdfBusy}
+                  className="flex items-center gap-1.5 bg-primary hover:bg-primary-600 text-white px-3 py-2 rounded-xl text-xs font-bold transition-colors disabled:opacity-50"
+                  title="Descargar el formato PDF de indicadores y avances (encabezado de marca; incluye los que están en cero o sin datos)"
+                >
+                  <span className="material-symbols-outlined text-[16px]">picture_as_pdf</span>
+                  {pdfBusy ? 'Generando…' : 'Descargar PDF'}
+                </button>
+                <a
+                  href={`/api/sms/indicators/export?organizationId=${organizationId}`}
+                  className="flex items-center gap-1.5 bg-navy-50 hover:bg-navy-100 text-navy-700 px-3 py-2 rounded-xl text-xs font-bold transition-colors"
+                  title="Descargar en Excel con encabezado de formato (incluye los que están en cero o sin datos)"
+                >
+                  <span className="material-symbols-outlined text-[16px]">table_view</span>
+                  Excel
+                </a>
+              </>
             )}
             {isManager && tab === 'spi' && officialCount === 0 && (
               <button

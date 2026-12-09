@@ -47,6 +47,12 @@ export async function GET(request) {
   if (resolveError) return Response.json({ error: 'No se pudo resolver la persona' }, { status: 500 });
   if (!organizationIds.includes(organizationId)) return Response.json({ error: 'Sin membresía activa en esa organización' }, { status: 403 });
 
+  const { data: org } = await supabase
+    .from('organizations')
+    .select('name, nit')
+    .eq('id', organizationId)
+    .maybeSingle();
+
   const { data: indicators, error } = await supabase
     .from('safety_indicators')
     .select('*')
@@ -73,63 +79,79 @@ export async function GET(request) {
     byIndicator.get(row.indicator_id).push(row);
   }
 
+  // Modo JSON: alimenta el generador de PDF (formato de marca) del cliente.
+  if (searchParams.get('as') === 'json') {
+    return Response.json({ org: org || null, indicators: indicators || [], monthly });
+  }
+
   const wb = new ExcelJS.Workbook();
   wb.creator = 'BitaFly';
   wb.created = new Date();
+  const stamp = new Date().toISOString().slice(0, 10);
+  const fecha = new Date().toLocaleDateString('es-CO', { day: '2-digit', month: '2-digit', year: 'numeric' });
+
+  // Encabezado de formato: banda con organización/NIT, título, código/versión y
+  // fecha — para que la descarga no salga en plano, sino como un formato.
+  function addFormHeader(ws, subtitle, lastCol) {
+    const org1 = (org?.name || 'BitaFly UAS').toUpperCase();
+    const nit = org?.nit ? `NIT ${org.nit}` : '';
+    ws.mergeCells(1, 1, 1, lastCol);
+    ws.getCell('A1').value = org1 + (nit ? `  ·  ${nit}` : '');
+    ws.getCell('A1').font = { bold: true, size: 13, color: { argb: 'FF1A202C' } };
+    ws.mergeCells(2, 1, 2, lastCol);
+    ws.getCell('A2').value = `Indicadores de seguridad operacional (SPI/KPI) — ${subtitle}`;
+    ws.getCell('A2').font = { bold: true, size: 11, color: { argb: 'FFEC5B13' } };
+    ws.mergeCells(3, 1, 3, lastCol);
+    ws.getCell('A3').value = `Código: SMS-IND · Versión: 1.0 · Fecha de descarga: ${fecha}`;
+    ws.getCell('A3').font = { size: 9, color: { argb: 'FF64748B' } };
+    ws.addRow([]);
+  }
+
+  // Escribe la fila de títulos de la tabla (en negrita, fondo navy) y aplica anchos.
+  function tableHeader(ws, widths, titles) {
+    widths.forEach((w, i) => (ws.getColumn(i + 1).width = w));
+    const row = ws.addRow(titles);
+    row.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    row.eachCell((c) => {
+      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1A202C' } };
+    });
+  }
 
   // Hoja 1: Indicadores (una fila por SPI/KPI, aunque no tenga datos)
   const s1 = wb.addWorksheet('Indicadores');
-  s1.columns = [
-    { header: 'Tipo', key: 'tipo', width: 8 },
-    { header: 'Nombre', key: 'nombre', width: 42 },
-    { header: 'Cómo se mide', key: 'medicion', width: 28 },
-    { header: 'Denominador', key: 'denominador', width: 16 },
-    { header: 'Meta', key: 'meta', width: 14 },
-    { header: 'Activo', key: 'activo', width: 9 },
-    { header: 'Meses con datos', key: 'meses', width: 16 },
-  ];
+  addFormHeader(s1, 'Catálogo', 7);
+  tableHeader(s1, [8, 42, 28, 16, 14, 9, 16], ['Tipo', 'Nombre', 'Cómo se mide', 'Denominador', 'Meta', 'Activo', 'Meses con datos']);
   for (const ind of indicators || []) {
-    s1.addRow({
-      tipo: ind.is_official ? 'SPI' : 'KPI',
-      nombre: ind.name,
-      medicion: MEASUREMENT_LABELS[ind.measurement_type] || MEASUREMENT_LABELS.rate_cycles,
-      denominador: ind.measurement_type === 'rate_other' ? (DENOMINATOR_LABELS[ind.denominator_unit] || '') : '',
-      meta: targetText(ind),
-      activo: ind.active ? 'Sí' : 'No',
-      meses: (byIndicator.get(ind.id) || []).length,
-    });
+    s1.addRow([
+      ind.is_official ? 'SPI' : 'KPI',
+      ind.name,
+      MEASUREMENT_LABELS[ind.measurement_type] || MEASUREMENT_LABELS.rate_cycles,
+      ind.measurement_type === 'rate_other' ? (DENOMINATOR_LABELS[ind.denominator_unit] || '') : '',
+      targetText(ind),
+      ind.active ? 'Sí' : 'No',
+      (byIndicator.get(ind.id) || []).length,
+    ]);
   }
-  s1.getRow(1).font = { bold: true };
 
   // Hoja 2: Avances mensuales (una fila por dato cargado; incluye ceros)
   const s2 = wb.addWorksheet('Avances mensuales');
-  s2.columns = [
-    { header: 'Tipo', key: 'tipo', width: 8 },
-    { header: 'Indicador', key: 'nombre', width: 42 },
-    { header: 'Año', key: 'anio', width: 8 },
-    { header: 'Mes', key: 'mes', width: 8 },
-    { header: 'Numerador / Eventos', key: 'eventos', width: 20 },
-    { header: 'Denominador', key: 'denominador', width: 16 },
-    { header: 'Valor', key: 'valor', width: 14 },
-  ];
+  addFormHeader(s2, 'Avances mensuales', 7);
+  tableHeader(s2, [8, 42, 8, 8, 20, 16, 14], ['Tipo', 'Indicador', 'Año', 'Mes', 'Numerador / Eventos', 'Denominador', 'Valor']);
   for (const ind of indicators || []) {
-    const rows = byIndicator.get(ind.id) || [];
-    for (const r of rows) {
-      s2.addRow({
-        tipo: ind.is_official ? 'SPI' : 'KPI',
-        nombre: ind.name,
-        anio: r.year,
-        mes: MONTHS[r.month] || r.month,
-        eventos: r.events ?? '',
-        denominador: r.denominator_value ?? '',
-        valor: r.value ?? r.rate ?? '',
-      });
+    for (const r of byIndicator.get(ind.id) || []) {
+      s2.addRow([
+        ind.is_official ? 'SPI' : 'KPI',
+        ind.name,
+        r.year,
+        MONTHS[r.month] || r.month,
+        r.events ?? '',
+        r.denominator_value ?? '',
+        r.value ?? r.rate ?? '',
+      ]);
     }
   }
-  s2.getRow(1).font = { bold: true };
 
   const buffer = Buffer.from(await wb.xlsx.writeBuffer());
-  const stamp = new Date().toISOString().slice(0, 10);
   return new Response(buffer, {
     headers: {
       'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

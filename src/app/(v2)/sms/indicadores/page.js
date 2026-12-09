@@ -23,18 +23,46 @@ const now = new Date();
 const CURRENT_YEAR = now.getFullYear();
 const CURRENT_MONTH = now.getMonth() + 1;
 
+// Tipos de medición de un indicador (ver migración 20261209 y el dominio).
+const MEASUREMENT_LABELS = {
+  rate_cycles: 'Tasa por mil ciclos de vuelo',
+  rate_other: 'Tasa por otro denominador',
+  count: 'Conteo (número)',
+  percentage: 'Porcentaje (%)',
+};
+const DENOMINATOR_UNIT_LABELS = {
+  ciclos_vuelo: 'ciclos de vuelo',
+  horas_vuelo: 'horas de vuelo',
+  horas_hombre: 'horas-hombre',
+  operaciones: 'operaciones',
+};
+const isRate = (mt) => mt === 'rate_cycles' || mt === 'rate_other';
+// Unidad con la que se muestra el valor del mes.
+const valueUnit = (mt) => (mt === 'percentage' ? '%' : mt === 'count' ? '' : '‰');
+// Etiqueta del campo numérico principal al capturar el dato del mes.
+const numeratorLabel = (mt) => (mt === 'count' ? 'Cantidad' : mt === 'percentage' ? 'Numerador' : 'Eventos');
+// Etiqueta del campo del denominador (solo rate_other / percentage).
+const denominatorLabel = (ind) =>
+  ind.measurement_type === 'percentage'
+    ? 'Base (total)'
+    : `Denominador (${DENOMINATOR_UNIT_LABELS[ind.denominator_unit] || 'horas de vuelo'})`;
+const needsDenominator = (ind) => ind.measurement_type === 'rate_other' || ind.measurement_type === 'percentage';
+
 function IndicatorDetail({ indicator, organizationId, isManager, onUpdated }) {
   const [editOpen, setEditOpen] = useState(false);
   const [editForm, setEditForm] = useState({
     name: indicator.name,
     expectedImprovementPct: indicator.expected_improvement_pct ?? '',
+    targetValue: indicator.target_value ?? '',
+    targetDirection: indicator.target_direction || 'lower_better',
     active: indicator.active,
   });
+  const fixedTarget = indicator.target_type === 'fixed';
   const [editBusy, setEditBusy] = useState(false);
   const [editError, setEditError] = useState(null);
 
   const [monthly, setMonthly] = useState([]);
-  const [monthlyForm, setMonthlyForm] = useState({ year: CURRENT_YEAR, month: CURRENT_MONTH, events: '' });
+  const [monthlyForm, setMonthlyForm] = useState({ year: CURRENT_YEAR, month: CURRENT_MONTH, events: '', denominator: '' });
   const [monthlyBusy, setMonthlyBusy] = useState(false);
   const [monthlyError, setMonthlyError] = useState(null);
 
@@ -73,11 +101,21 @@ function IndicatorDetail({ indicator, organizationId, isManager, onUpdated }) {
       const payload = {
         indicatorId: indicator.id,
         organizationId,
-        expectedImprovementPct: editForm.expectedImprovementPct === '' ? null : Number(editForm.expectedImprovementPct),
         active: editForm.active,
       };
       if (!indicator.is_official) {
         payload.name = editForm.name;
+      }
+      // KPI propio con meta fija: se edita el valor y la dirección. En los demás
+      // (SPI oficiales y KPI de tasa por mejora) se edita el % de mejora esperada.
+      if (!indicator.is_official && fixedTarget) {
+        payload.measurementType = indicator.measurement_type;
+        payload.denominatorUnit = indicator.denominator_unit;
+        payload.targetType = 'fixed';
+        payload.targetValue = editForm.targetValue === '' ? null : Number(editForm.targetValue);
+        payload.targetDirection = editForm.targetDirection;
+      } else {
+        payload.expectedImprovementPct = editForm.expectedImprovementPct === '' ? null : Number(editForm.expectedImprovementPct);
       }
       const res = await fetch('/api/sms/indicators', {
         method: 'PATCH',
@@ -103,11 +141,17 @@ function IndicatorDetail({ indicator, organizationId, isManager, onUpdated }) {
       const res = await fetch('/api/sms/indicators/monthly', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ indicatorId: indicator.id, year: Number(monthlyForm.year), month: Number(monthlyForm.month), events: Number(monthlyForm.events) }),
+        body: JSON.stringify({
+          indicatorId: indicator.id,
+          year: Number(monthlyForm.year),
+          month: Number(monthlyForm.month),
+          events: Number(monthlyForm.events),
+          denominator: needsDenominator(indicator) ? Number(monthlyForm.denominator) : null,
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Error guardando el dato mensual');
-      setMonthlyForm((f) => ({ ...f, events: '' }));
+      setMonthlyForm((f) => ({ ...f, events: '', denominator: '' }));
       await loadMonthly();
     } catch (e) {
       setMonthlyError(e.message);
@@ -172,7 +216,13 @@ function IndicatorDetail({ indicator, organizationId, isManager, onUpdated }) {
               type="button"
               onClick={() => {
                 setEditError(null);
-                setEditForm({ name: indicator.name, expectedImprovementPct: indicator.expected_improvement_pct ?? '', active: indicator.active });
+                setEditForm({
+                  name: indicator.name,
+                  expectedImprovementPct: indicator.expected_improvement_pct ?? '',
+                  targetValue: indicator.target_value ?? '',
+                  targetDirection: indicator.target_direction || 'lower_better',
+                  active: indicator.active,
+                });
                 setEditOpen((v) => !v);
               }}
               className="flex items-center gap-1 text-xs font-semibold text-primary-700 hover:text-primary-800"
@@ -191,13 +241,37 @@ function IndicatorDetail({ indicator, organizationId, isManager, onUpdated }) {
                 disabled={indicator.is_official}
                 required={!indicator.is_official}
               />
-              <Field
-                label="Mejora esperada % (opcional)"
-                type="number"
-                value={editForm.expectedImprovementPct}
-                onChange={(e) => setEditForm((f) => ({ ...f, expectedImprovementPct: e.target.value }))}
-                className="w-40"
-              />
+              {!indicator.is_official && fixedTarget ? (
+                <>
+                  <Field
+                    label={`Meta (${valueUnit(indicator.measurement_type) || 'número'})`}
+                    type="number"
+                    step="any"
+                    value={editForm.targetValue}
+                    onChange={(e) => setEditForm((f) => ({ ...f, targetValue: e.target.value }))}
+                    className="w-32"
+                  />
+                  <Field
+                    as="select"
+                    label="Dirección"
+                    value={editForm.targetDirection}
+                    onChange={(e) => setEditForm((f) => ({ ...f, targetDirection: e.target.value }))}
+                    className="w-40"
+                  >
+                    <option value="higher_better">Más es mejor (≥)</option>
+                    <option value="lower_better">Menos es mejor (≤)</option>
+                  </Field>
+                </>
+              ) : (
+                <Field
+                  label="Mejora esperada (0,1 = 10%)"
+                  type="number"
+                  step="any"
+                  value={editForm.expectedImprovementPct}
+                  onChange={(e) => setEditForm((f) => ({ ...f, expectedImprovementPct: e.target.value }))}
+                  className="w-44"
+                />
+              )}
               <label className="flex items-center gap-1.5 text-xs font-semibold text-navy-600 mb-3">
                 <input
                   type="checkbox"
@@ -223,15 +297,23 @@ function IndicatorDetail({ indicator, organizationId, isManager, onUpdated }) {
 
       {/* Datos mensuales */}
       <div>
-        <p className="text-xs font-bold text-navy-500 uppercase tracking-wide mb-2">Datos mensuales (eventos)</p>
+        <p className="text-xs font-bold text-navy-500 uppercase tracking-wide mb-1">Datos mensuales</p>
+        <p className="text-[11px] text-navy-400 mb-2">
+          Medición: <span className="font-semibold text-navy-600">{MEASUREMENT_LABELS[indicator.measurement_type] || MEASUREMENT_LABELS.rate_cycles}</span>
+          {indicator.measurement_type === 'rate_cycles' && ' — usa los “ciclos de vuelo del mes” de arriba como denominador.'}
+        </p>
         <div className="flex flex-wrap gap-1.5 mb-2.5">
-          {monthly.map((m) => (
-            <span key={`${m.year}-${m.month}`} className="flex items-center gap-1 text-[11px] font-semibold bg-blue-50 text-blue-700 rounded-full px-2.5 py-1">
-              {MONTH_LABELS[m.month - 1]} {m.year}
-              <span className="text-blue-400">·</span>
-              {m.events} ev · {Number(m.rate).toFixed(2)}‰
-            </span>
-          ))}
+          {monthly.map((m) => {
+            const v = Number(m.value ?? m.rate);
+            const unit = valueUnit(indicator.measurement_type);
+            return (
+              <span key={`${m.year}-${m.month}`} className="flex items-center gap-1 text-[11px] font-semibold bg-blue-50 text-blue-700 rounded-full px-2.5 py-1">
+                {MONTH_LABELS[m.month - 1]} {m.year}
+                <span className="text-blue-400">·</span>
+                {indicator.measurement_type === 'count' ? v : `${v.toFixed(2)}${unit}`}
+              </span>
+            );
+          })}
           {monthly.length === 0 && <span className="text-xs text-navy-300">Sin datos capturados todavía.</span>}
         </div>
         {isManager && (
@@ -244,7 +326,10 @@ function IndicatorDetail({ indicator, organizationId, isManager, onUpdated }) {
                 </option>
               ))}
             </Field>
-            <Field label="Eventos" type="number" min="0" value={monthlyForm.events} onChange={(e) => setMonthlyForm((f) => ({ ...f, events: e.target.value }))} className="w-24" required />
+            <Field label={numeratorLabel(indicator.measurement_type)} type="number" min="0" value={monthlyForm.events} onChange={(e) => setMonthlyForm((f) => ({ ...f, events: e.target.value }))} className="w-28" required />
+            {needsDenominator(indicator) && (
+              <Field label={denominatorLabel(indicator)} type="number" min="0" step="any" value={monthlyForm.denominator} onChange={(e) => setMonthlyForm((f) => ({ ...f, denominator: e.target.value }))} className="w-40" required />
+            )}
             <Button type="submit" disabled={monthlyBusy} className="mb-3 text-xs px-3 py-1.5">
               {monthlyBusy ? 'Guardando…' : 'Guardar'}
             </Button>
@@ -268,7 +353,29 @@ function IndicatorDetail({ indicator, organizationId, isManager, onUpdated }) {
           </button>
         </div>
         {analysisError && <p className="text-xs text-amber-600 bg-amber-50 rounded-lg px-2.5 py-1.5">{analysisError}</p>}
-        {analysis && (
+        {analysis && analysis.mode === 'fixed' && (
+          <div className="space-y-2">
+            <div className="bg-violet-50 border border-violet-100 rounded-xl px-3 py-2 text-center">
+              <p className="text-[10px] font-bold text-violet-400 uppercase tracking-wide">
+                Meta ({analysis.direction === 'higher_better' ? 'más es mejor' : 'menos es mejor'})
+              </p>
+              <p className="text-sm font-black text-violet-700">
+                {analysis.target != null
+                  ? `${analysis.direction === 'higher_better' ? '≥ ' : '≤ '}${Number(analysis.target).toFixed(indicator.measurement_type === 'count' ? 0 : 2)}${valueUnit(indicator.measurement_type)}`
+                  : '—'}
+              </p>
+            </div>
+            <div
+              className={`flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold ${
+                analysis.activation?.triggered ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[16px]">{analysis.activation?.triggered ? 'warning' : 'check_circle'}</span>
+              {analysis.activation?.triggered ? 'Meta incumplida en al menos un mes del año' : 'Meta cumplida en todos los meses capturados'}
+            </div>
+          </div>
+        )}
+        {analysis && analysis.mode !== 'fixed' && analysis.alertLines && (
           <div className="space-y-2">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {[
@@ -369,7 +476,15 @@ export default function IndicadoresPage() {
 
   const [indicators, setIndicators] = useState([]);
   const [seedBusy, setSeedBusy] = useState(false);
-  const [newIndicator, setNewIndicator] = useState({ name: '', expectedImprovementPct: '' });
+  const [newIndicator, setNewIndicator] = useState({
+    name: '',
+    measurementType: 'count',
+    denominatorUnit: 'horas_vuelo',
+    targetType: 'fixed',
+    targetValue: '',
+    targetDirection: 'higher_better',
+    expectedImprovementPct: '',
+  });
   const [newBusy, setNewBusy] = useState(false);
   const [newError, setNewError] = useState(null);
   const [expandedId, setExpandedId] = useState(null);
@@ -451,12 +566,17 @@ export default function IndicadoresPage() {
         body: JSON.stringify({
           organizationId,
           name: newIndicator.name,
+          measurementType: newIndicator.measurementType,
+          denominatorUnit: newIndicator.denominatorUnit,
+          targetType: isRate(newIndicator.measurementType) ? newIndicator.targetType : 'fixed',
+          targetValue: newIndicator.targetValue === '' ? null : Number(newIndicator.targetValue),
+          targetDirection: newIndicator.targetDirection,
           expectedImprovementPct: newIndicator.expectedImprovementPct ? Number(newIndicator.expectedImprovementPct) : null,
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Error creando el indicador');
-      setNewIndicator({ name: '', expectedImprovementPct: '' });
+      setNewIndicator({ name: '', measurementType: 'count', denominatorUnit: 'horas_vuelo', targetType: 'fixed', targetValue: '', targetDirection: 'higher_better', expectedImprovementPct: '' });
       await loadIndicators(organizationId);
     } catch (e) {
       setNewError(e.message);
@@ -631,9 +751,19 @@ export default function IndicadoresPage() {
                             ) : (
                               <span className="text-[10px] font-semibold text-blue-600 bg-blue-50 rounded-full px-1.5 py-0.5">KPI</span>
                             )}
-                            {ind.expected_improvement_pct != null && (
-                              <span className="text-[10px] text-navy-400">Meta mejora: {(Number(ind.expected_improvement_pct) * 100).toFixed(0)}%</span>
+                            {!ind.is_official && (
+                              <span className="text-[10px] font-medium text-navy-500 bg-navy-50 rounded-full px-1.5 py-0.5">
+                                {MEASUREMENT_LABELS[ind.measurement_type] || MEASUREMENT_LABELS.rate_cycles}
+                              </span>
                             )}
+                            {ind.target_type === 'fixed' && ind.target_value != null ? (
+                              <span className="text-[10px] text-navy-400">
+                                Meta: {ind.target_direction === 'higher_better' ? '≥ ' : '≤ '}
+                                {Number(ind.target_value).toFixed(ind.measurement_type === 'count' ? 0 : 2)}{valueUnit(ind.measurement_type)}
+                              </span>
+                            ) : ind.expected_improvement_pct != null ? (
+                              <span className="text-[10px] text-navy-400">Meta mejora: {(Number(ind.expected_improvement_pct) * 100).toFixed(0)}%</span>
+                            ) : null}
                             {ind.active === false && (
                               <span className="text-[10px] font-semibold text-navy-500 bg-navy-100 rounded-full px-1.5 py-0.5">Inactivo</span>
                             )}
@@ -654,25 +784,95 @@ export default function IndicadoresPage() {
           )}
 
           {isManager && tab === 'kpi' && (
-            <form onSubmit={handleNewIndicator} className="flex flex-wrap items-end gap-2 mt-4 pt-4 border-t border-navy-50">
-              <Field
-                label="Nuevo KPI (propio)"
-                value={newIndicator.name}
-                onChange={(e) => setNewIndicator((f) => ({ ...f, name: e.target.value }))}
-                placeholder="Ej. Reducir excursiones de pista en aterrizaje"
-                className="flex-1 min-w-[220px]"
-                required
-              />
-              <Field
-                label="Mejora esperada % (opcional)"
-                type="number"
-                value={newIndicator.expectedImprovementPct}
-                onChange={(e) => setNewIndicator((f) => ({ ...f, expectedImprovementPct: e.target.value }))}
-                className="w-40"
-              />
-              <Button type="submit" disabled={newBusy || !newIndicator.name.trim()} className="mb-3 text-xs px-3 py-1.5">
-                {newBusy ? 'Creando…' : 'Agregar KPI'}
-              </Button>
+            <form onSubmit={handleNewIndicator} className="mt-4 pt-4 border-t border-navy-50 space-y-2">
+              <div className="flex flex-wrap items-end gap-2">
+                <Field
+                  label="Nuevo KPI (propio)"
+                  value={newIndicator.name}
+                  onChange={(e) => setNewIndicator((f) => ({ ...f, name: e.target.value }))}
+                  placeholder="Ej. Capacitaciones SMS dictadas en el mes"
+                  className="flex-1 min-w-[220px]"
+                  required
+                />
+                <Field
+                  as="select"
+                  label="Cómo se mide"
+                  value={newIndicator.measurementType}
+                  onChange={(e) => {
+                    const mt = e.target.value;
+                    setNewIndicator((f) => ({ ...f, measurementType: mt, targetType: isRate(mt) ? f.targetType : 'fixed' }));
+                  }}
+                  className="w-56"
+                >
+                  <option value="count">Conteo (número)</option>
+                  <option value="percentage">Porcentaje (%)</option>
+                  <option value="rate_cycles">Tasa por mil ciclos de vuelo</option>
+                  <option value="rate_other">Tasa por otro denominador</option>
+                </Field>
+                {newIndicator.measurementType === 'rate_other' && (
+                  <Field
+                    as="select"
+                    label="Denominador"
+                    value={newIndicator.denominatorUnit}
+                    onChange={(e) => setNewIndicator((f) => ({ ...f, denominatorUnit: e.target.value }))}
+                    className="w-44"
+                  >
+                    {Object.entries(DENOMINATOR_UNIT_LABELS).map(([k, l]) => (
+                      <option key={k} value={k}>{l}</option>
+                    ))}
+                  </Field>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-end gap-2">
+                {isRate(newIndicator.measurementType) && (
+                  <Field
+                    as="select"
+                    label="Tipo de meta"
+                    value={newIndicator.targetType}
+                    onChange={(e) => setNewIndicator((f) => ({ ...f, targetType: e.target.value }))}
+                    className="w-48"
+                  >
+                    <option value="improvement">% de mejora (metodología MAUT)</option>
+                    <option value="fixed">Valor fijo</option>
+                  </Field>
+                )}
+                {isRate(newIndicator.measurementType) && newIndicator.targetType === 'improvement' ? (
+                  <Field
+                    label="Mejora esperada (0,1 = 10%)"
+                    type="number"
+                    step="any"
+                    value={newIndicator.expectedImprovementPct}
+                    onChange={(e) => setNewIndicator((f) => ({ ...f, expectedImprovementPct: e.target.value }))}
+                    className="w-48"
+                  />
+                ) : (
+                  <>
+                    <Field
+                      label={`Meta (${valueUnit(newIndicator.measurementType) || 'número'})`}
+                      type="number"
+                      step="any"
+                      value={newIndicator.targetValue}
+                      onChange={(e) => setNewIndicator((f) => ({ ...f, targetValue: e.target.value }))}
+                      className="w-40"
+                      required
+                    />
+                    <Field
+                      as="select"
+                      label="Dirección"
+                      value={newIndicator.targetDirection}
+                      onChange={(e) => setNewIndicator((f) => ({ ...f, targetDirection: e.target.value }))}
+                      className="w-44"
+                    >
+                      <option value="higher_better">Más es mejor (≥ meta)</option>
+                      <option value="lower_better">Menos es mejor (≤ meta)</option>
+                    </Field>
+                  </>
+                )}
+                <Button type="submit" disabled={newBusy || !newIndicator.name.trim()} className="mb-3 text-xs px-3 py-1.5">
+                  {newBusy ? 'Creando…' : 'Agregar KPI'}
+                </Button>
+              </div>
             </form>
           )}
           {newError && <p className="text-xs text-red-600 mt-1">{newError}</p>}

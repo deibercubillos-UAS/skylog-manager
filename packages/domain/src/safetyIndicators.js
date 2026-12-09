@@ -63,6 +63,64 @@ export function monthlyRate(events, cycles) {
   return (events / cycles) * 1000;
 }
 
+// ── Tipos de medición de un indicador ──────────────────────────────────────
+// Los SPI oficiales SIEMPRE son 'rate_cycles' (metodología MAUT). Un KPI propio
+// puede medir de otras formas: conteo absoluto, porcentaje, o tasa sobre otro
+// denominador (horas de vuelo, horas-hombre, operaciones).
+export const MEASUREMENT_TYPES = ['rate_cycles', 'rate_other', 'count', 'percentage'];
+export const RATE_MEASUREMENT_TYPES = ['rate_cycles', 'rate_other'];
+
+export function isRateMeasurement(measurementType) {
+  return RATE_MEASUREMENT_TYPES.includes(measurementType);
+}
+
+/**
+ * Valor canónico del mes, ya en la unidad del indicador:
+ *  - rate_cycles: eventos / ciclos × 1000 (ciclos = denominador compartido del mes)
+ *  - rate_other:  eventos / denominador × 1000 (denominador propio del indicador/mes)
+ *  - count:       el conteo tal cual (ej. capacitaciones dictadas)
+ *  - percentage:  eventos / denominador × 100 (ej. asistentes / convocados × 100)
+ * Igual que monthlyRate: un denominador cero o ausente neutraliza a 0 (D2), nunca NULL.
+ */
+export function monthlyValue({ measurementType, events, denominator, cycles }) {
+  const n = Number(events) || 0;
+  switch (measurementType) {
+    case 'count':
+      return n;
+    case 'percentage': {
+      const d = Number(denominator) || 0;
+      return d > 0 ? (n / d) * 100 : 0;
+    }
+    case 'rate_other': {
+      const d = Number(denominator) || 0;
+      return monthlyRate(n, d);
+    }
+    case 'rate_cycles':
+    default:
+      return monthlyRate(n, Number(cycles) || 0);
+  }
+}
+
+/**
+ * Evaluación de una meta FIJA (target_type='fixed') sobre la serie del año
+ * presente. No usa líneas de alerta (esas son de la metodología de tasas MAUT):
+ * aquí hay una meta escrita a mano y una dirección.
+ *  - lower_better: incumple si el valor del mes > meta (ej. tasa/conteo de eventos)
+ *  - higher_better: incumple si el valor del mes < meta (ej. % de asistencia)
+ * Devuelve el primer mes que incumple (orden cronológico), o triggered:false.
+ */
+export function evaluateFixedTarget(currentYearValues, targetValue, direction) {
+  if (targetValue == null) return { triggered: false, condition: null, monthIndex: null };
+  const target = Number(targetValue);
+  const breaches = (v) => (direction === 'higher_better' ? v < target : v > target);
+  for (let i = 0; i < currentYearValues.length; i++) {
+    if (breaches(Number(currentYearValues[i]))) {
+      return { triggered: true, condition: 'incumple_meta', monthIndex: i };
+    }
+  }
+  return { triggered: false, condition: null, monthIndex: null };
+}
+
 /** Media aritmética de un array de tasas — verificado: 3.04/12 = 0.2533. */
 export function averageRate(rates) {
   if (!rates.length) return 0;

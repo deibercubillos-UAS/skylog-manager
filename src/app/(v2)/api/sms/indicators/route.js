@@ -14,7 +14,7 @@ export async function POST(request) {
   if (!user) return Response.json({ error: 'No autenticado' }, { status: 401 });
 
   const body = await request.json().catch(() => ({}));
-  const { organizationId, name, expectedImprovementPct } = body;
+  const { organizationId, name, expectedImprovementPct, measurementType, denominatorUnit, targetType, targetValue, targetDirection } = body;
   if (!organizationId || !name) return Response.json({ error: 'organizationId y name son requeridos' }, { status: 400 });
 
   const { error: resolveError, personId, memberships } = await resolveCurrentPerson(supabase, user.id);
@@ -27,6 +27,9 @@ export async function POST(request) {
   const validation = validateIndicatorDefinition(name);
   if (!validation.valid) return Response.json({ error: validation.reason }, { status: 400 });
 
+  const fields = normalizeMeasurement({ measurementType, denominatorUnit, targetType, targetValue, targetDirection, expectedImprovementPct });
+  if (fields.error) return Response.json({ error: fields.error }, { status: 400 });
+
   // Un KPI (indicador propio) se vincula a los OBJETIVOS (sección Objetivos), no a peligros.
   // (Los SPI oficiales se siembran por /seed-official y no pasan por aquí.)
   const { data, error } = await supabase
@@ -35,13 +38,50 @@ export async function POST(request) {
       organization_id: organizationId,
       name,
       is_official: false,
-      expected_improvement_pct: expectedImprovementPct ?? null,
       created_by: personId,
+      ...fields.values,
     })
     .select()
     .single();
   if (error) return dbError(error, 'sms/indicators');
   return Response.json({ indicator: data });
+}
+
+// Valida y normaliza los campos de medición/meta de un KPI propio.
+// measurement_type ∈ rate_cycles|rate_other|count|percentage.
+// Las tasas pueden tener meta por mejora (improvement) o fija; conteo/porcentaje
+// solo meta fija. Una meta fija exige un valor y una dirección.
+const MEASUREMENT_TYPES = ['rate_cycles', 'rate_other', 'count', 'percentage'];
+const DENOMINATOR_UNITS = ['ciclos_vuelo', 'horas_vuelo', 'horas_hombre', 'operaciones'];
+function normalizeMeasurement({ measurementType, denominatorUnit, targetType, targetValue, targetDirection, expectedImprovementPct }) {
+  const mt = measurementType || 'rate_cycles';
+  if (!MEASUREMENT_TYPES.includes(mt)) return { error: 'Tipo de medición no válido' };
+  const isRate = mt === 'rate_cycles' || mt === 'rate_other';
+  const tt = targetType || (isRate ? 'improvement' : 'fixed');
+  if (!['improvement', 'fixed'].includes(tt)) return { error: 'Tipo de meta no válido' };
+  if (!isRate && tt === 'improvement') return { error: 'Un indicador de conteo o porcentaje necesita una meta fija, no por mejora' };
+
+  const values = {
+    measurement_type: mt,
+    denominator_unit: mt === 'rate_other' ? (DENOMINATOR_UNITS.includes(denominatorUnit) ? denominatorUnit : 'horas_vuelo') : null,
+    target_type: tt,
+    expected_improvement_pct: null,
+    target_value: null,
+    target_direction: targetDirection === 'higher_better' ? 'higher_better' : 'lower_better',
+  };
+
+  if (tt === 'improvement') {
+    values.expected_improvement_pct = expectedImprovementPct == null || expectedImprovementPct === '' ? null : Number(expectedImprovementPct);
+    if (values.expected_improvement_pct != null && !Number.isFinite(values.expected_improvement_pct)) {
+      return { error: 'La mejora esperada debe ser un número' };
+    }
+  } else {
+    if (targetValue == null || targetValue === '' || !Number.isFinite(Number(targetValue))) {
+      return { error: 'La meta fija debe ser un número' };
+    }
+    values.target_value = Number(targetValue);
+  }
+  return { values };
 }
 
 export async function PATCH(request) {
@@ -81,7 +121,21 @@ export async function PATCH(request) {
     updates.name = name;
   }
 
-  if (has('expectedImprovementPct')) {
+  // Edición del tipo de medición / meta — solo para KPI propios (en un oficial
+  // la medición es fija: tasa por ciclos con meta por mejora).
+  const touchesMeasurement = ['measurementType', 'denominatorUnit', 'targetType', 'targetValue', 'targetDirection'].some(has);
+  if (touchesMeasurement && !current.is_official) {
+    const fields = normalizeMeasurement({
+      measurementType: body.measurementType,
+      denominatorUnit: body.denominatorUnit,
+      targetType: body.targetType,
+      targetValue: body.targetValue,
+      targetDirection: body.targetDirection,
+      expectedImprovementPct: has('expectedImprovementPct') ? body.expectedImprovementPct : undefined,
+    });
+    if (fields.error) return Response.json({ error: fields.error }, { status: 400 });
+    Object.assign(updates, fields.values);
+  } else if (has('expectedImprovementPct')) {
     const raw = body.expectedImprovementPct;
     if (raw === null || raw === '') {
       updates.expected_improvement_pct = null;

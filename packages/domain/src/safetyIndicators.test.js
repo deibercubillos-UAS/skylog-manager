@@ -9,7 +9,61 @@ import {
   validateIndicatorDefinition,
   validateActionPlan,
   OFFICIAL_INDICATORS,
+  monthlyValue,
+  evaluateFixedTarget,
+  isRateMeasurement,
 } from './safetyIndicators.js';
+
+describe('monthlyValue', () => {
+  it('rate_cycles: eventos/ciclos×1000', () => {
+    expect(monthlyValue({ measurementType: 'rate_cycles', events: 2, cycles: 1842 })).toBeCloseTo(1.0858, 3);
+  });
+  it('rate_other: usa el denominador propio del indicador/mes', () => {
+    expect(monthlyValue({ measurementType: 'rate_other', events: 3, denominator: 150 })).toBeCloseTo(20, 6);
+  });
+  it('count: devuelve el conteo tal cual, sin dividir', () => {
+    expect(monthlyValue({ measurementType: 'count', events: 12 })).toBe(12);
+  });
+  it('percentage: eventos/denominador×100', () => {
+    expect(monthlyValue({ measurementType: 'percentage', events: 17, denominator: 20 })).toBeCloseTo(85, 6);
+  });
+  it('denominador cero o ausente neutraliza a 0 (D2), no NULL', () => {
+    expect(monthlyValue({ measurementType: 'percentage', events: 5, denominator: 0 })).toBe(0);
+    expect(monthlyValue({ measurementType: 'rate_other', events: 5 })).toBe(0);
+  });
+});
+
+describe('isRateMeasurement', () => {
+  it('rate_cycles y rate_other son tasas; count y percentage no', () => {
+    expect(isRateMeasurement('rate_cycles')).toBe(true);
+    expect(isRateMeasurement('rate_other')).toBe(true);
+    expect(isRateMeasurement('count')).toBe(false);
+    expect(isRateMeasurement('percentage')).toBe(false);
+  });
+});
+
+describe('evaluateFixedTarget', () => {
+  it('lower_better: incumple en el primer mes que supera la meta', () => {
+    const r = evaluateFixedTarget([1, 2, 5, 3], 4, 'lower_better');
+    expect(r.triggered).toBe(true);
+    expect(r.monthIndex).toBe(2);
+    expect(r.condition).toBe('incumple_meta');
+  });
+  it('lower_better: cumple si ningún mes supera la meta', () => {
+    expect(evaluateFixedTarget([1, 2, 3], 4, 'lower_better').triggered).toBe(false);
+  });
+  it('higher_better: incumple en el primer mes por debajo de la meta', () => {
+    const r = evaluateFixedTarget([95, 88, 90], 90, 'higher_better');
+    expect(r.triggered).toBe(true);
+    expect(r.monthIndex).toBe(1);
+  });
+  it('higher_better: cumple si todos los meses alcanzan o superan la meta', () => {
+    expect(evaluateFixedTarget([90, 95, 100], 90, 'higher_better').triggered).toBe(false);
+  });
+  it('sin meta definida no se dispara', () => {
+    expect(evaluateFixedTarget([1, 2, 3], null, 'lower_better').triggered).toBe(false);
+  });
+});
 
 describe('monthlyRate', () => {
   it('reproduce el ejemplo oficial: 2 eventos / 1842 ciclos × 1000 = 1.09', () => {

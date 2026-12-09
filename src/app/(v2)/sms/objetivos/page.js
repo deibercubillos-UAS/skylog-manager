@@ -178,15 +178,23 @@ export default function SmsObjetivosPage() {
             {isManager && <p className="text-xs text-navy-400">Declara el primer objetivo y vincúlalo a uno o más KPI.</p>}
           </div>
         ) : (
-          objectives.map((o) => (
-            <div key={o.id} className="bg-white rounded-2xl border border-navy-100 p-4">
+          objectives.map((o) => {
+            const sinKpi = o.indicators.length === 0;
+            return (
+            <div key={o.id} className={`bg-white rounded-2xl border p-4 ${sinKpi ? 'border-amber-300' : 'border-navy-100'}`}>
               <div className="flex items-start justify-between gap-3 flex-wrap">
                 <div className="flex items-start gap-3 min-w-0">
-                  <span className="flex items-center justify-center w-11 h-11 rounded-xl shrink-0 shadow-sm bg-primary text-white">
+                  <span className={`flex items-center justify-center w-11 h-11 rounded-xl shrink-0 shadow-sm text-white ${sinKpi ? 'bg-amber-400' : 'bg-primary'}`}>
                     <span className="material-symbols-outlined text-xl">flag</span>
                   </span>
                   <div className="min-w-0">
                     <p className="text-sm font-bold text-navy">{o.title}</p>
+                    {sinKpi && (
+                      <span className="inline-flex items-center gap-1 mt-1 text-[11px] font-bold uppercase tracking-wide text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-2 py-0.5">
+                        <span className="material-symbols-outlined text-[13px]">warning</span>
+                        Sin KPI que lo mida
+                      </span>
+                    )}
                   </div>
                 </div>
                 {isManager && (
@@ -209,8 +217,24 @@ export default function SmsObjetivosPage() {
               </div>
 
               <div className="flex flex-wrap gap-2 mt-3 pt-3 border-t border-navy-50">
-                {o.indicators.length === 0 ? (
-                  <p className="text-xs text-navy-300">Sin KPI vinculado todavía.</p>
+                {sinKpi ? (
+                  <div className="flex items-start gap-2 w-full text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                    <span className="material-symbols-outlined text-[16px] text-amber-600 shrink-0 mt-0.5">info</span>
+                    <span>
+                      Este objetivo no tiene ningún KPI que lo mida, así que no puede hacerse seguimiento.
+                      {isManager ? (
+                        <>
+                          {' '}
+                          <button type="button" onClick={() => { setEditTarget(o); setShowForm(true); }} className="font-bold underline underline-offset-2 hover:text-amber-900">
+                            Vincula un KPI
+                          </button>{' '}
+                          para empezar a medirlo.
+                        </>
+                      ) : (
+                        ' Pide a un gestor que le vincule un KPI.'
+                      )}
+                    </span>
+                  </div>
                 ) : (
                   o.indicators.map((ind) => (
                     <span key={ind.id} className="flex items-center gap-1.5 text-xs font-medium text-navy-600 bg-navy-50 rounded-full px-2.5 py-1.5">
@@ -228,7 +252,8 @@ export default function SmsObjetivosPage() {
                 )}
               </div>
             </div>
-          ))
+            );
+          })
         )}
       </div>
 

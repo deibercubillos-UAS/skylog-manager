@@ -747,17 +747,29 @@ export default function IndicadoresPage() {
               <p className="text-xs text-navy-400">{tab === 'spi' ? 'SPI — indicadores oficiales de la Aerocivil (MAUT-1.0-22-005)' : 'KPI — indicadores propios de la organización, miden los objetivos'}</p>
             </div>
           </div>
-          {isManager && tab === 'spi' && officialCount === 0 && (
-            <button
-              type="button"
-              onClick={handleSeed}
-              disabled={seedBusy}
-              className="flex items-center gap-1.5 shrink-0 bg-primary hover:bg-primary-600 text-white px-3 py-2 rounded-xl text-xs font-bold transition-colors"
-            >
-              <span className="material-symbols-outlined text-[16px]">auto_awesome</span>
-              {seedBusy ? 'Sembrando…' : 'Sembrar catálogo oficial (11)'}
-            </button>
-          )}
+          <div className="flex items-center gap-2 shrink-0">
+            {(officialCount > 0 || ownCount > 0) && (
+              <a
+                href={`/api/sms/indicators/export?organizationId=${organizationId}`}
+                className="flex items-center gap-1.5 bg-navy-50 hover:bg-navy-100 text-navy-700 px-3 py-2 rounded-xl text-xs font-bold transition-colors"
+                title="Descargar los indicadores y sus avances mensuales en Excel (incluye los que están en cero o sin datos)"
+              >
+                <span className="material-symbols-outlined text-[16px]">download</span>
+                Descargar Excel
+              </a>
+            )}
+            {isManager && tab === 'spi' && officialCount === 0 && (
+              <button
+                type="button"
+                onClick={handleSeed}
+                disabled={seedBusy}
+                className="flex items-center gap-1.5 bg-primary hover:bg-primary-600 text-white px-3 py-2 rounded-xl text-xs font-bold transition-colors"
+              >
+                <span className="material-symbols-outlined text-[16px]">auto_awesome</span>
+                {seedBusy ? 'Sembrando…' : 'Sembrar catálogo oficial (11)'}
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Pestañas: SPI (oficiales) · KPI (propios) — una familia a la vez */}

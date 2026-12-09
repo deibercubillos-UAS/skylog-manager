@@ -23,7 +23,8 @@ export async function buildTemplate() {
   const info = wb.addWorksheet('Instrucciones');
   info.columns = [{ width: 110 }];
   [
-    ['Plantilla de carga inicial — Skylog'],
+    ['Plantilla de carga inicial — BitaFly (Skylog)'],
+    [`Formato: ONB-PLANTILLA · Versión 1.0 · Generada: ${new Date().toLocaleDateString('es-CO', { day: '2-digit', month: '2-digit', year: 'numeric' })}`],
     [''],
     ['1. Llena las hojas que necesites; las que dejes vacías se ignoran. Las columnas con * son obligatorias.'],
     ['2. Borra o ignora la fila que empieza con «Ejemplo» (también se omite sola si la dejas).'],
@@ -31,7 +32,7 @@ export async function buildTemplate() {
     ['4. Subirla de nuevo es seguro: lo que ya existe se omite, no se duplica.'],
     [''],
     ...ONBOARDING_SHEETS.map((s) => [`• ${s.name}: ${s.hint}`]),
-  ].forEach((r, i) => { const row = info.addRow(r); if (i === 0) row.font = { bold: true, size: 14 }; row.alignment = { wrapText: true }; });
+  ].forEach((r, i) => { const row = info.addRow(r); if (i === 0) row.font = { bold: true, size: 14 }; if (i === 1) row.font = { size: 9, color: { argb: 'FF888888' } }; row.alignment = { wrapText: true }; });
 
   for (const s of ONBOARDING_SHEETS) {
     const ws = wb.addWorksheet(s.name);

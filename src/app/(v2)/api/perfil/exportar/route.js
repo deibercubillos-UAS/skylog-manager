@@ -22,6 +22,7 @@ export async function GET(request) {
 
   const admin = createAdminClient();
   const out = {
+    documento: 'Descarga de datos personales — BitaFly (Skylog) · Ley 1581 de 2012',
     generado_en: new Date().toISOString(),
     cuenta: { correo: user.email, ultimo_acceso: user.last_sign_in_at || null, creada: user.created_at || null },
     nota: 'Datos personales que Skylog guarda de esta cuenta. Los registros operativos de tu organización (otras personas, flota, etc.) no se incluyen.',

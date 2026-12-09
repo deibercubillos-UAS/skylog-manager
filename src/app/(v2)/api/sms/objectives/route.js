@@ -67,7 +67,7 @@ export async function POST(request) {
   if (!user) return Response.json({ error: 'No autenticado' }, { status: 401 });
 
   const body = await request.json().catch(() => ({}));
-  const { organizationId, title, metricDescription, targetValue, targetUnit, indicatorIds } = body;
+  const { organizationId, title, indicatorIds } = body;
   if (!organizationId || !title?.trim()) return Response.json({ error: 'organizationId y title son requeridos' }, { status: 400 });
 
   const { error: resolveError, personId, memberships } = await resolveCurrentPerson(supabase, user.id);
@@ -82,9 +82,6 @@ export async function POST(request) {
     .insert({
       organization_id: organizationId,
       title: title.trim(),
-      metric_description: metricDescription?.trim() || null,
-      target_value: targetValue ?? null,
-      target_unit: targetUnit?.trim() || null,
       created_by: personId,
     })
     .select()

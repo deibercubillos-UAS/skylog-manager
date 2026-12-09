@@ -24,12 +24,9 @@ export async function PATCH(request, { params }) {
   }
 
   const body = await request.json().catch(() => ({}));
-  const { title, metricDescription, targetValue, targetUnit, status, indicatorIds } = body;
+  const { title, status, indicatorIds } = body;
   const patch = { updated_at: new Date().toISOString() };
   if (title != null) patch.title = title.trim();
-  if (metricDescription !== undefined) patch.metric_description = metricDescription?.trim() || null;
-  if (targetValue !== undefined) patch.target_value = targetValue;
-  if (targetUnit !== undefined) patch.target_unit = targetUnit?.trim() || null;
   if (status != null) {
     if (!['activo', 'archivado'].includes(status)) return Response.json({ error: 'status inválido' }, { status: 400 });
     patch.status = status;

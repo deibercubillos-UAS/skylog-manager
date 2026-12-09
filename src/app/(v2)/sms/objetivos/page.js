@@ -187,12 +187,6 @@ export default function SmsObjetivosPage() {
                   </span>
                   <div className="min-w-0">
                     <p className="text-sm font-bold text-navy">{o.title}</p>
-                    {o.metric_description && <p className="text-xs text-navy-400 mt-0.5">{o.metric_description}</p>}
-                    {o.target_value != null && (
-                      <p className="text-xs text-navy-500 mt-0.5">
-                        Meta: <span className="font-semibold">{o.target_value}</span> {o.target_unit}
-                      </p>
-                    )}
                   </div>
                 </div>
                 {isManager && (

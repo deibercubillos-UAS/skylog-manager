@@ -15,7 +15,7 @@ const inputCls =
 const labelCls = 'block text-xs font-bold uppercase tracking-wide text-navy-400';
 
 export default function ObjectiveFormPanel({ open, onClose, organizationId, objective, indicators, onSaved }) {
-  const [form, setForm] = useState({ title: '', metricDescription: '', targetValue: '', targetUnit: '', indicatorIds: [] });
+  const [form, setForm] = useState({ title: '', indicatorIds: [] });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
@@ -23,9 +23,6 @@ export default function ObjectiveFormPanel({ open, onClose, organizationId, obje
     if (!open) return;
     setForm({
       title: objective?.title || '',
-      metricDescription: objective?.metric_description || '',
-      targetValue: objective?.target_value ?? '',
-      targetUnit: objective?.target_unit || '',
       indicatorIds: objective?.indicators?.map((i) => i.id) || [],
     });
     setError(null);
@@ -54,9 +51,6 @@ export default function ObjectiveFormPanel({ open, onClose, organizationId, obje
     try {
       const payload = {
         title: form.title,
-        metricDescription: form.metricDescription,
-        targetValue: form.targetValue === '' ? null : Number(form.targetValue),
-        targetUnit: form.targetUnit,
         indicatorIds: form.indicatorIds,
       };
       const res = objective
@@ -125,28 +119,6 @@ export default function ObjectiveFormPanel({ open, onClose, organizationId, obje
               className={`${inputCls} normal-case font-normal text-navy`}
             />
           </label>
-
-          <label className={labelCls}>
-            Cómo se mide <span className="normal-case font-normal text-navy-300">· opcional</span>
-            <textarea
-              value={form.metricDescription}
-              onChange={(e) => setForm((f) => ({ ...f, metricDescription: e.target.value }))}
-              rows={2}
-              placeholder="Qué dato concreto se sigue y cómo se verifica"
-              className={`${inputCls} normal-case font-normal text-navy`}
-            />
-          </label>
-
-          <div className="grid grid-cols-2 gap-3">
-            <label className={labelCls}>
-              Meta <span className="normal-case font-normal text-navy-300">· opcional</span>
-              <input type="number" step="any" value={form.targetValue} onChange={(e) => setForm((f) => ({ ...f, targetValue: e.target.value }))} placeholder="0" className={`${inputCls} normal-case font-normal text-navy`} />
-            </label>
-            <label className={labelCls}>
-              Unidad
-              <input value={form.targetUnit} onChange={(e) => setForm((f) => ({ ...f, targetUnit: e.target.value }))} placeholder="%, eventos…" className={`${inputCls} normal-case font-normal text-navy`} />
-            </label>
-          </div>
 
           {/* KPI que lo miden */}
           <div className="border-t border-navy-100 pt-4">

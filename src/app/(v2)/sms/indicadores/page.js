@@ -52,12 +52,14 @@ function IndicatorDetail({ indicator, organizationId, isManager, onUpdated }) {
   const [editOpen, setEditOpen] = useState(false);
   const [editForm, setEditForm] = useState({
     name: indicator.name,
-    expectedImprovementPct: indicator.expected_improvement_pct ?? '',
+    measurementType: indicator.measurement_type || 'rate_cycles',
+    denominatorUnit: indicator.denominator_unit || 'horas_vuelo',
+    targetType: indicator.target_type || (isRate(indicator.measurement_type || 'rate_cycles') ? 'improvement' : 'fixed'),
     targetValue: indicator.target_value ?? '',
     targetDirection: indicator.target_direction || 'lower_better',
+    expectedImprovementPct: indicator.expected_improvement_pct ?? '',
     active: indicator.active,
   });
-  const fixedTarget = indicator.target_type === 'fixed';
   const [editBusy, setEditBusy] = useState(false);
   const [editError, setEditError] = useState(null);
 
@@ -97,25 +99,24 @@ function IndicatorDetail({ indicator, organizationId, isManager, onUpdated }) {
     setEditBusy(true);
     setEditError(null);
     try {
-      // En un indicador oficial el nombre es inmutable (taxonomía MAUT): no se envía.
+      // En un indicador oficial el nombre y la medición son inmutables (taxonomía
+      // MAUT: tasa por mil ciclos); sí se puede editar su meta. En un KPI propio
+      // se edita todo: nombre, cómo se mide y la meta.
+      const mt = indicator.is_official ? 'rate_cycles' : editForm.measurementType;
+      const tt = isRate(mt) ? editForm.targetType : 'fixed';
       const payload = {
         indicatorId: indicator.id,
         organizationId,
         active: editForm.active,
+        measurementType: mt,
+        denominatorUnit: editForm.denominatorUnit,
+        targetType: tt,
+        targetValue: editForm.targetValue === '' ? null : Number(editForm.targetValue),
+        targetDirection: editForm.targetDirection,
+        expectedImprovementPct: editForm.expectedImprovementPct === '' ? null : Number(editForm.expectedImprovementPct),
       };
       if (!indicator.is_official) {
         payload.name = editForm.name;
-      }
-      // KPI propio con meta fija: se edita el valor y la dirección. En los demás
-      // (SPI oficiales y KPI de tasa por mejora) se edita el % de mejora esperada.
-      if (!indicator.is_official && fixedTarget) {
-        payload.measurementType = indicator.measurement_type;
-        payload.denominatorUnit = indicator.denominator_unit;
-        payload.targetType = 'fixed';
-        payload.targetValue = editForm.targetValue === '' ? null : Number(editForm.targetValue);
-        payload.targetDirection = editForm.targetDirection;
-      } else {
-        payload.expectedImprovementPct = editForm.expectedImprovementPct === '' ? null : Number(editForm.expectedImprovementPct);
       }
       const res = await fetch('/api/sms/indicators', {
         method: 'PATCH',
@@ -218,9 +219,12 @@ function IndicatorDetail({ indicator, organizationId, isManager, onUpdated }) {
                 setEditError(null);
                 setEditForm({
                   name: indicator.name,
-                  expectedImprovementPct: indicator.expected_improvement_pct ?? '',
+                  measurementType: indicator.measurement_type || 'rate_cycles',
+                  denominatorUnit: indicator.denominator_unit || 'horas_vuelo',
+                  targetType: indicator.target_type || (isRate(indicator.measurement_type || 'rate_cycles') ? 'improvement' : 'fixed'),
                   targetValue: indicator.target_value ?? '',
                   targetDirection: indicator.target_direction || 'lower_better',
+                  expectedImprovementPct: indicator.expected_improvement_pct ?? '',
                   active: indicator.active,
                 });
                 setEditOpen((v) => !v);
@@ -232,64 +236,119 @@ function IndicatorDetail({ indicator, organizationId, isManager, onUpdated }) {
             </button>
           </div>
           {editOpen && (
-            <form onSubmit={handleEditSubmit} className="flex flex-wrap items-end gap-2 bg-navy-50/60 rounded-xl p-2.5">
-              <Field
-                label="Nombre"
-                value={indicator.is_official ? indicator.name : editForm.name}
-                onChange={(e) => setEditForm((f) => ({ ...f, name: e.target.value }))}
-                className="flex-1 min-w-[220px]"
-                disabled={indicator.is_official}
-                required={!indicator.is_official}
-              />
-              {!indicator.is_official && fixedTarget ? (
-                <>
-                  <Field
-                    label={`Meta (${valueUnit(indicator.measurement_type) || 'número'})`}
-                    type="number"
-                    step="any"
-                    value={editForm.targetValue}
-                    onChange={(e) => setEditForm((f) => ({ ...f, targetValue: e.target.value }))}
-                    className="w-32"
-                  />
+            <form onSubmit={handleEditSubmit} className="bg-navy-50/60 rounded-xl p-2.5 space-y-2">
+              <div className="flex flex-wrap items-end gap-2">
+                <Field
+                  label="Nombre"
+                  value={indicator.is_official ? indicator.name : editForm.name}
+                  onChange={(e) => setEditForm((f) => ({ ...f, name: e.target.value }))}
+                  className="flex-1 min-w-[220px]"
+                  disabled={indicator.is_official}
+                  required={!indicator.is_official}
+                />
+                {indicator.is_official ? (
+                  <Field label="Cómo se mide" value="Tasa por mil ciclos de vuelo (oficial)" className="w-64" disabled />
+                ) : (
                   <Field
                     as="select"
-                    label="Dirección"
-                    value={editForm.targetDirection}
-                    onChange={(e) => setEditForm((f) => ({ ...f, targetDirection: e.target.value }))}
-                    className="w-40"
+                    label="Cómo se mide"
+                    value={editForm.measurementType}
+                    onChange={(e) => {
+                      const mt = e.target.value;
+                      setEditForm((f) => ({ ...f, measurementType: mt, targetType: isRate(mt) ? f.targetType : 'fixed' }));
+                    }}
+                    className="w-56"
                   >
-                    <option value="higher_better">Más es mejor (≥)</option>
-                    <option value="lower_better">Menos es mejor (≤)</option>
+                    <option value="count">Conteo (número)</option>
+                    <option value="percentage">Porcentaje (%)</option>
+                    <option value="rate_cycles">Tasa por mil ciclos de vuelo</option>
+                    <option value="rate_other">Tasa por otro denominador</option>
                   </Field>
-                </>
-              ) : (
-                <Field
-                  label="Mejora esperada (0,1 = 10%)"
-                  type="number"
-                  step="any"
-                  value={editForm.expectedImprovementPct}
-                  onChange={(e) => setEditForm((f) => ({ ...f, expectedImprovementPct: e.target.value }))}
-                  className="w-44"
-                />
-              )}
-              <label className="flex items-center gap-1.5 text-xs font-semibold text-navy-600 mb-3">
-                <input
-                  type="checkbox"
-                  checked={editForm.active}
-                  onChange={(e) => setEditForm((f) => ({ ...f, active: e.target.checked }))}
-                  className="rounded border-navy-300"
-                />
-                Activo
-              </label>
-              <Button type="submit" disabled={editBusy} className="mb-3 text-xs px-3 py-1.5">
-                {editBusy ? 'Guardando…' : 'Guardar cambios'}
-              </Button>
+                )}
+                {!indicator.is_official && editForm.measurementType === 'rate_other' && (
+                  <Field
+                    as="select"
+                    label="Denominador"
+                    value={editForm.denominatorUnit}
+                    onChange={(e) => setEditForm((f) => ({ ...f, denominatorUnit: e.target.value }))}
+                    className="w-44"
+                  >
+                    {Object.entries(DENOMINATOR_UNIT_LABELS).map(([k, l]) => (
+                      <option key={k} value={k}>{l}</option>
+                    ))}
+                  </Field>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-end gap-2">
+                {isRate(editForm.measurementType) && (
+                  <Field
+                    as="select"
+                    label="Tipo de meta"
+                    value={editForm.targetType}
+                    onChange={(e) => setEditForm((f) => ({ ...f, targetType: e.target.value }))}
+                    className="w-48"
+                  >
+                    <option value="improvement">% de mejora (metodología MAUT)</option>
+                    <option value="fixed">Valor fijo</option>
+                  </Field>
+                )}
+                {isRate(editForm.measurementType) && editForm.targetType === 'improvement' ? (
+                  <Field
+                    label="Mejora esperada (0,1 = 10%)"
+                    type="number"
+                    step="any"
+                    value={editForm.expectedImprovementPct}
+                    onChange={(e) => setEditForm((f) => ({ ...f, expectedImprovementPct: e.target.value }))}
+                    className="w-48"
+                  />
+                ) : (
+                  <>
+                    <Field
+                      label={`Meta (${valueUnit(editForm.measurementType) || 'número'})`}
+                      type="number"
+                      step="any"
+                      value={editForm.targetValue}
+                      onChange={(e) => setEditForm((f) => ({ ...f, targetValue: e.target.value }))}
+                      className="w-40"
+                      required
+                    />
+                    <Field
+                      as="select"
+                      label="Dirección"
+                      value={editForm.targetDirection}
+                      onChange={(e) => setEditForm((f) => ({ ...f, targetDirection: e.target.value }))}
+                      className="w-44"
+                    >
+                      <option value="higher_better">Más es mejor (≥ meta)</option>
+                      <option value="lower_better">Menos es mejor (≤ meta)</option>
+                    </Field>
+                  </>
+                )}
+                <label className="flex items-center gap-1.5 text-xs font-semibold text-navy-600 mb-3">
+                  <input
+                    type="checkbox"
+                    checked={editForm.active}
+                    onChange={(e) => setEditForm((f) => ({ ...f, active: e.target.checked }))}
+                    className="rounded border-navy-300"
+                  />
+                  Activo
+                </label>
+                <Button type="submit" disabled={editBusy} className="mb-3 text-xs px-3 py-1.5">
+                  {editBusy ? 'Guardando…' : 'Guardar cambios'}
+                </Button>
+              </div>
               {indicator.is_official && (
-                <p className="w-full text-[11px] text-navy-400">
-                  El nombre y la taxonomía de un indicador oficial son fijos (MAUT-1.0-22-005); solo puedes ajustar la meta y si está activo.
+                <p className="text-[11px] text-navy-400">
+                  En un SPI oficial el nombre y la medición (tasa por mil ciclos, MAUT-1.0-22-005) son fijos; puedes ajustar la meta, su tipo y si está activo.
                 </p>
               )}
-              {editError && <p className="w-full text-xs text-red-600">{editError}</p>}
+              {!indicator.is_official && editForm.measurementType !== indicator.measurement_type && (
+                <p className="text-[11px] text-amber-600">
+                  Cambiar cómo se mide no recalcula los datos ya capturados (quedan con su valor histórico). Revisa los meses anteriores si cambia la unidad.
+                </p>
+              )}
+              {editError && <p className="text-xs text-red-600">{editError}</p>}
             </form>
           )}
         </div>

@@ -121,13 +121,13 @@ export async function PATCH(request) {
     updates.name = name;
   }
 
-  // Edición del tipo de medición / meta — solo para KPI propios (en un oficial
-  // la medición es fija: tasa por ciclos con meta por mejora).
+  // Edición del tipo de medición / meta. En un SPI oficial la medición queda
+  // bloqueada en tasa por mil ciclos (taxonomía MAUT), pero la meta sí se edita.
   const touchesMeasurement = ['measurementType', 'denominatorUnit', 'targetType', 'targetValue', 'targetDirection'].some(has);
-  if (touchesMeasurement && !current.is_official) {
+  if (touchesMeasurement) {
     const fields = normalizeMeasurement({
-      measurementType: body.measurementType,
-      denominatorUnit: body.denominatorUnit,
+      measurementType: current.is_official ? 'rate_cycles' : body.measurementType,
+      denominatorUnit: current.is_official ? null : body.denominatorUnit,
       targetType: body.targetType,
       targetValue: body.targetValue,
       targetDirection: body.targetDirection,

@@ -7,6 +7,7 @@ import { createClientSSR } from '@/lib/supabaseServer';
 import { resolveCurrentPerson } from '@/lib/v2/duty';
 import { getAuthUser } from '@/lib/v2/authUser';
 import { dbError } from '@/lib/v2/apiErrors';
+import { excelLogoFor } from '@/lib/v2/excelLogo';
 
 export const dynamic = 'force-dynamic';
 
@@ -49,7 +50,7 @@ export async function GET(request) {
 
   const { data: org } = await supabase
     .from('organizations')
-    .select('name, nit')
+    .select('name, nit, logo_url')
     .eq('id', organizationId)
     .maybeSingle();
 
@@ -90,20 +91,35 @@ export async function GET(request) {
   const stamp = new Date().toISOString().slice(0, 10);
   const fecha = new Date().toLocaleDateString('es-CO', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
+  // Logo (organización o BitaFly) incrustado en cada hoja.
+  const logo = await excelLogoFor(org?.logo_url);
+  const logoId = logo ? wb.addImage(logo) : null;
+
   // Encabezado de formato: banda con organización/NIT, título, código/versión y
   // fecha — para que la descarga no salga en plano, sino como un formato.
   function addFormHeader(ws, subtitle, lastCol) {
     const org1 = (org?.name || 'BitaFly UAS').toUpperCase();
     const nit = org?.nit ? `NIT ${org.nit}` : '';
-    ws.mergeCells(1, 1, 1, lastCol);
-    ws.getCell('A1').value = org1 + (nit ? `  ·  ${nit}` : '');
-    ws.getCell('A1').font = { bold: true, size: 13, color: { argb: 'FF1A202C' } };
-    ws.mergeCells(2, 1, 2, lastCol);
-    ws.getCell('A2').value = `Indicadores de seguridad operacional (SPI/KPI) — ${subtitle}`;
-    ws.getCell('A2').font = { bold: true, size: 11, color: { argb: 'FFEC5B13' } };
-    ws.mergeCells(3, 1, 3, lastCol);
-    ws.getCell('A3').value = `Código: SMS-IND · Versión: 1.0 · Fecha de descarga: ${fecha}`;
-    ws.getCell('A3').font = { size: 9, color: { argb: 'FF64748B' } };
+    // Con logo, el texto arranca en la columna C (A:B quedan para la imagen).
+    const textCol = logoId != null ? 3 : 1;
+    const letter = logoId != null ? 'C' : 'A';
+    ws.getRow(1).height = 20;
+    ws.getRow(2).height = 16;
+    ws.getRow(3).height = 14;
+    ws.mergeCells(1, textCol, 1, lastCol);
+    ws.getCell(`${letter}1`).value = org1 + (nit ? `  ·  ${nit}` : '');
+    ws.getCell(`${letter}1`).font = { bold: true, size: 13, color: { argb: 'FF1A202C' } };
+    ws.getCell(`${letter}1`).alignment = { vertical: 'middle' };
+    ws.mergeCells(2, textCol, 2, lastCol);
+    ws.getCell(`${letter}2`).value = `Indicadores de seguridad operacional (SPI/KPI) — ${subtitle}`;
+    ws.getCell(`${letter}2`).font = { bold: true, size: 11, color: { argb: 'FFEC5B13' } };
+    ws.mergeCells(3, textCol, 3, lastCol);
+    ws.getCell(`${letter}3`).value = `Código: SMS-IND · Versión: 1.0 · Fecha de descarga: ${fecha}`;
+    ws.getCell(`${letter}3`).font = { size: 9, color: { argb: 'FF64748B' } };
+    if (logoId != null) {
+      // Imagen flotante sobre A1:B3 (no depende del ancho de columna).
+      ws.addImage(logoId, { tl: { col: 0.15, row: 0.15 }, ext: { width: 110, height: 52 } });
+    }
     ws.addRow([]);
   }
 

@@ -9,6 +9,7 @@ import { loadJoinContextByOrgId, decideJoin } from '@/lib/v2/joinOrganization';
 import { newInvitationToken, sendInvitationEmail, likeExact } from '@/lib/v2/invitationsServer';
 import { invitationExpiresAt } from '@skylog/domain';
 import { crewCountsForLimit } from '@/lib/v2/planLimits';
+import { bitaflyExcelLogo } from '@/lib/v2/excelLogo';
 
 export const MAX_ROWS_PER_SHEET = 500;
 export const MAX_INVITATIONS = 50;
@@ -22,7 +23,15 @@ export async function buildTemplate() {
   wb.creator = 'Skylog';
   const info = wb.addWorksheet('Instrucciones');
   info.columns = [{ width: 110 }];
+  // Logo de BitaFly arriba (fila 1 reservada como espaciador).
+  const logo = await bitaflyExcelLogo();
+  if (logo) {
+    const logoId = wb.addImage(logo);
+    info.getRow(1).height = 38;
+    info.addImage(logoId, { tl: { col: 0.1, row: 0.1 }, ext: { width: 120, height: 46 } });
+  }
   [
+    ...(logo ? [['']] : []),
     ['Plantilla de carga inicial — BitaFly (Skylog)'],
     [`Formato: ONB-PLANTILLA · Versión 1.0 · Generada: ${new Date().toLocaleDateString('es-CO', { day: '2-digit', month: '2-digit', year: 'numeric' })}`],
     [''],
@@ -32,7 +41,13 @@ export async function buildTemplate() {
     ['4. Subirla de nuevo es seguro: lo que ya existe se omite, no se duplica.'],
     [''],
     ...ONBOARDING_SHEETS.map((s) => [`• ${s.name}: ${s.hint}`]),
-  ].forEach((r, i) => { const row = info.addRow(r); if (i === 0) row.font = { bold: true, size: 14 }; if (i === 1) row.font = { size: 9, color: { argb: 'FF888888' } }; row.alignment = { wrapText: true }; });
+  ].forEach((r, i) => {
+    const row = info.addRow(r);
+    const titleIdx = logo ? 1 : 0; // la fila 0 es el espaciador del logo cuando hay logo
+    if (i === titleIdx) row.font = { bold: true, size: 14 };
+    else if (i === titleIdx + 1) row.font = { size: 9, color: { argb: 'FF888888' } };
+    row.alignment = { wrapText: true };
+  });
 
   for (const s of ONBOARDING_SHEETS) {
     const ws = wb.addWorksheet(s.name);

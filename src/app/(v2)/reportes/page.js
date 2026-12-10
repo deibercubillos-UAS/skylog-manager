@@ -240,6 +240,38 @@ export default function ReportesPage() {
     }
   }
 
+  // Formato EN BLANCO para diligenciar a mano (urgencias/contingencia): mismo
+  // formato de marca pero sin consultar datos — todo vacío/en cero.
+  async function handleBlank(def) {
+    setBusy(true);
+    setReportError(null);
+    try {
+      const orgName = currentOrg?.name;
+      const logoUrl = currentOrg?.logoUrl;
+      const fmt = { code: fmtDraft.code, version: fmtDraft.version };
+      const base = { orgName, logoUrl, format: fmt, periodLabel: 'En blanco (para diligenciar a mano)' };
+      switch (def.key) {
+        case 'bitacora_piloto': await generatePilotSummaryPdf([], base); break;
+        case 'vuelos': await generateFlightLogPdf([], { ...base, extra: {} }); break;
+        case 'uas': await generateUasBookPdf([], base); break;
+        case 'mantenimiento': await generateMaintenanceBookPdf({ aircraft: [], events: [], unexpected: [] }, base); break;
+        case 'baterias': await generateBatteryReportPdf({ batteries: [] }, base); break;
+        case 'tripulacion': await generateCrewReportPdf([], base); break;
+        case 'capacitacion': await generateTrainingReportPdf({ evaluations: [], roster: [] }, { ...base, typeLabel: TRAINING_TYPE_LABELS[trainingType] }); break;
+        case 'proveedores_lista': await generateSupplierListPdf({ suppliers: [] }, base); break;
+        case 'proveedores_auditoria': await generateSupplierAuditFormPdf({ suppliers: [], criteria: [] }, base); break;
+        case 'duty': await generateDutyReportPdf([], base); break;
+        case 'programacion': await generateMissionsReportPdf([], base); break;
+        case 'eta': await generateEtaReportPdf([], base); break;
+        default: throw new Error('Este formato no admite versión en blanco.');
+      }
+    } catch (e) {
+      setReportError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (loading) return <p className="text-sm text-navy-400">Cargando…</p>;
 
   if (!context?.personId) {
@@ -408,10 +440,17 @@ export default function ReportesPage() {
 
             {reportError && <p className="text-sm text-red-600 mb-3">{reportError}</p>}
 
-            <Button onClick={() => handleGenerate(def)} disabled={busy}>
-              <span className="material-symbols-outlined text-base align-middle mr-1">{busy ? 'hourglass_empty' : 'download'}</span>
-              {busy ? 'Generando…' : 'Descargar PDF'}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button onClick={() => handleGenerate(def)} disabled={busy}>
+                <span className="material-symbols-outlined text-base align-middle mr-1">{busy ? 'hourglass_empty' : 'download'}</span>
+                {busy ? 'Generando…' : 'Descargar PDF'}
+              </Button>
+              <Button variant="ghost" onClick={() => handleBlank(def)} disabled={busy} title="Formato en blanco con el encabezado, para diligenciar a mano en caso de urgencia">
+                <span className="material-symbols-outlined text-base align-middle mr-1">draft</span>
+                Descargar en blanco
+              </Button>
+            </div>
+            <p className="text-[11px] text-navy-300 mt-2">«En blanco» genera el formato sin datos (todo vacío/en cero) para llenarlo a mano en contingencia.</p>
           </div>
         );
       })}

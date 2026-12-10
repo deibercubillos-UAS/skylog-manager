@@ -176,7 +176,7 @@ export default function ReportesPage() {
         const res = await fetch(`/api/reportes/vuelos?${qs}`);
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Error consultando los vuelos');
-        if (!data.flights?.length) throw new Error('No hay vuelos en ese periodo para la aeronave seleccionada.');
+        // Aunque no haya vuelos en el periodo, el formato se descarga igual (sale en ceros).
         await generateFlightLogPdf(data.flights, { orgName, logoUrl, periodLabel, format: fmt, extra: data });
       } else if (def.key === 'uas') {
         const qs = new URLSearchParams({ organizationId, ...(aircraftId && { aircraftId }) });

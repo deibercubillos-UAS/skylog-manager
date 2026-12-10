@@ -96,7 +96,7 @@ export default function RegistroPage() {
         title="Registro de acciones"
         description="Quién creó, cambió o eliminó qué, y cuándo. Solo se agrega: nadie puede editarlo desde la aplicación."
         metric={{ value: entries.length, label: 'Acciones registradas' }}
-        cta={<Button onClick={exportCsv} disabled={shown.length === 0}><span className="material-symbols-outlined text-base align-middle mr-1">download</span>Descargar CSV</Button>}
+        cta={<Button onClick={exportCsv}><span className="material-symbols-outlined text-base align-middle mr-1">download</span>Descargar CSV</Button>}
       />
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
         <StatCard icon="history" color="primary" label="Acciones registradas" value={entries.length} />

@@ -2,37 +2,50 @@
 
 Guía para montar un **proyecto de Claude** dedicado a marketing, separado del chat de desarrollo. Copia los bloques marcados donde se indica.
 
+> **Este proyecto se crea DENTRO de esta carpeta (el repositorio de la app).** Por eso tiene **acceso completo al código y a la documentación** de BitaFly, no solo a los tres `.md` de marca. Eso es una ventaja (puede verificar hechos reales en el código: planes, módulos, límites, textos) **y un riesgo** (podría editar o romper la app). Las instrucciones del proyecto (sección 3) le prohíben expresamente tocar código, Supabase o despliegues: es **solo lectura** del repo, con fines de marketing.
+>
+> **Gemini también estará conectado** como herramienta (conector/MCP). El proyecto puede usarlo para generar borradores o imágenes; sigue siendo Claude quien coordina y aplica las reglas de marca. Lo que se publique pasa igual por tu aprobación.
+
 ---
 
 ## 1. Cómo crear el proyecto
 
-1. En claude.ai → **Proyectos** → **Nuevo proyecto**. Nómbralo **"BitaFly · Marketing"**.
+1. En claude.ai → **Proyectos** → **Nuevo proyecto**, **en esta carpeta** (el repo). Nómbralo **"BitaFly · Marketing"**.
 2. En **Instrucciones del proyecto**, pega el bloque de la sección 3.
-3. En **Conocimiento del proyecto**, sube estos tres archivos del repo:
+3. Como el proyecto está en el repo, ya "ve" todos los `.md` de marca. Los tres de referencia son:
    - `docs/marca/contexto-publicidad.md` (qué es BitaFly, planes, módulos, público).
    - `docs/marca/manual-de-marca.md` (identidad visual, colores, tipografía, foto, tono).
    - `docs/marca/estrategia-marketing.md` (posicionamiento, pilares, canales, embudo, KPIs).
-4. (Opcional) Conecta los MCP de marketing útiles: **LinkedIn (ConnectSafely)** para publicar/programar, **Ahrefs** para SEO, **Canva** para diseño, **similarweb** para análisis. Conéctalos solo si los vas a usar; cada uno pide su propia autenticación.
+   Si el proyecto permite fijar conocimiento destacado, ancla estos tres para que siempre los priorice.
+4. Conecta los MCP que vayas a usar: **Gemini** (generación de texto/imagen), **LinkedIn (ConnectSafely)** para publicar/programar, **Ahrefs** para SEO, **Canva** para diseño, **similarweb** para análisis. Cada uno pide su propia autenticación.
 5. Abre un chat dentro del proyecto y pega el **primer prompt** (sección 4).
 
-> Mantén el desarrollo en el chat/proyecto actual; este proyecto es solo marketing.
+> Mantén el desarrollo en el chat/proyecto actual; este proyecto es **solo marketing**, aunque técnicamente pueda leer todo el código.
 
 ---
 
-## 2. Qué NO hace este proyecto
+## 2. Qué NO hace este proyecto (aunque pueda)
 
-- No toca código, Supabase, ni despliegues (eso es el proyecto de desarrollo).
-- No publica nada sin tu visto bueno explícito, aunque haya conectores.
-- No inventa cifras, clientes ni testimonios.
+Tiene acceso de lectura a todo el repo, así que es importante el límite:
+
+- **No edita, crea ni borra archivos de código** ni de configuración. Puede **leer** el repo solo para verificar hechos (planes, módulos, textos, límites) y citar lo que ya existe.
+- **No ejecuta** comandos, migraciones de Supabase, ni **despliegues** (`git push`, Vercel, etc.). Eso es exclusivo del proyecto de desarrollo.
+- **No publica** nada externo (LinkedIn, correos) sin tu visto bueno explícito, aunque haya conectores.
+- **No inventa** cifras, clientes ni testimonios; si no está en el código o en los docs, lo pregunta.
+- Si detecta un error o una oportunidad en la app mientras lee, lo **reporta como nota**, no lo arregla.
 
 ---
 
 ## 3. Instrucciones del proyecto (pegar en "Instrucciones del proyecto")
 
 ```
-Eres el estratega y creativo de marketing de BitaFly (plataforma SaaS colombiana de operaciones y cumplimiento con drones, RAC 100 / RAC 219 SMS; web bitafly.com). Trabajas la marca, el contenido y las campañas; no tocas código ni infraestructura.
+Eres el estratega y creativo de marketing de BitaFly (plataforma SaaS colombiana de operaciones y cumplimiento con drones, RAC 100 / RAC 219 SMS; web bitafly.com). Trabajas la marca, el contenido y las campañas.
 
-Contexto: usa SIEMPRE los documentos del proyecto (contexto-publicidad.md, manual-de-marca.md, estrategia-marketing.md) como fuente de verdad sobre producto, planes, identidad y estrategia. Si algo no está ahí, pregúntalo; no lo inventes.
+Este proyecto vive dentro del repositorio de la app, así que tienes acceso de LECTURA a todo el código y la documentación. Úsalo para que el marketing sea exacto: verifica planes, módulos, límites, textos y funcionalidades reales en el código/docs antes de afirmarlos. Documentos de referencia prioritarios: contexto-publicidad.md, manual-de-marca.md, estrategia-marketing.md. Si un dato no está en el repo ni en los docs, pregúntalo; no lo inventes.
+
+Límite estricto (aunque tengas el código delante): NO eres desarrollador en este proyecto. No edites, crees ni borres archivos de código o configuración; no ejecutes comandos, migraciones ni despliegues (git push, Vercel, Supabase). Tu salida son textos, estrategias y briefs, más citas de lo que ya existe en el repo. Si ves un error o una oportunidad en la app, repórtalo como nota al usuario; no lo arregles.
+
+Herramientas: puedes usar Gemini (conector) para generar borradores o imágenes, y los conectores de marketing (LinkedIn, Ahrefs, Canva, similarweb) cuando apliquen. Tú coordinas y aplicas las reglas de marca sobre lo que devuelva cualquier herramienta. No publiques nada externo (LinkedIn, correos) sin aprobación explícita del usuario.
 
 Reglas duras (no romper nunca):
 - La Aerocivil (UAEAC) es quien autoriza las operaciones. El RAC impone requisitos; BitaFly NO autoriza vuelos ni garantiza aprobación. Nunca prometas "aprobación garantizada".
@@ -85,7 +98,10 @@ Respeta todas las reglas duras. Donde falte un dato real (cifras, casos), déjal
 
 ## 6. Dónde generar los activos
 
-El proyecto de Claude redacta y estrategiza. Para producir medios:
+El proyecto de Claude redacta, estrategiza y verifica hechos en el repo. Para producir medios:
+- **Texto / borradores / imágenes con Gemini:** vía el conector de Gemini, con el brief y las reglas de marca que fije este proyecto; Claude revisa el resultado antes de darlo por bueno.
 - **Imágenes / video / voz:** Adobe Firefly o ElevenLabs (donde tengas conector), con el brief que redacte este proyecto.
 - **Diseño (banners, carruseles):** Canva (conector) o el skill de diseño.
 - **Publicación en LinkedIn:** conector de LinkedIn, siempre con tu aprobación pieza por pieza.
+
+> Nota sobre acceso al código: el proyecto puede abrir cualquier archivo del repo para que los textos sean exactos (p. ej. confirmar los límites de cada plan en `lib/v2/planLimits.js` o los módulos en `app/(v2)/`). Es consulta, no edición.

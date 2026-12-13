@@ -86,6 +86,8 @@ Punto de entrada único del proyecto. **Todo documento nuevo se registra aquí.*
 | [`80-publicacion-ios-appstore.md`](80-publicacion-ios-appstore.md) | **Publicación en App Store (iOS)** — app APROBADA (6-dic-2026, "Ready for Distribution"); bloqueantes resueltos (borrado de cuenta ✅, cuenta demo ✅) e info de App Review | ✅ |
 | [`../marca/manual-de-marca.md`](../marca/manual-de-marca.md) | **Manual de marca** — logo/wordmark (Exo 2 italic), paleta, tipografía, lenguaje visual, foto, tono de voz y checklist de aprobación | ✅ |
 | [`../marca/contexto-publicidad.md`](../marca/contexto-publicidad.md) | **Contexto completo para IA de publicidad** — un solo .md autosuficiente (qué es, cómo funciona, módulos en detalle, ventajas, planes, roles, marca y reglas) para pegar en Gemini | ✅ |
+| [`../marca/estrategia-marketing.md`](../marca/estrategia-marketing.md) | **Estrategia de marketing** — posicionamiento, 3 segmentos, 4 pilares de contenido, canales, embudo, calendario tipo, KPIs y reglas duras | ✅ |
+| [`../marca/instrucciones-proyecto-claude.md`](../marca/instrucciones-proyecto-claude.md) | **Proyecto de Claude «BitaFly · Marketing»** — cómo montarlo, instrucciones del proyecto y primer prompt listos para pegar (marketing separado del chat de desarrollo) | ✅ |
 
 **Leyenda**: ✅ completo · 🔄 migrado, pendiente de rehacer bajo el enfoque de reconstrucción · ⬜ no iniciado · ⏸ omitido por ahora
 

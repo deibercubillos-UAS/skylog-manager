@@ -26,6 +26,8 @@ const HIDDEN_PREFIXES = [
 export default function AppDownloadBanner() {
   const pathname = usePathname();
   const [platform, setPlatform] = useState(null); // 'ios' | 'android' | null
+  // Controles DJI (RC Plus, RC Pro) y otros Android sin Google Play: instalación directa del APK vigente.
+  const [apkUrl, setApkUrl] = useState(null);
 
   useEffect(() => {
     try {
@@ -37,6 +39,16 @@ export default function AppDownloadBanner() {
       // escritorio: se queda en null (no se muestra)
     } catch { /* sin storage/navigator: no mostrar */ }
   }, []);
+
+  useEffect(() => {
+    if (platform !== 'android') return undefined;
+    let vivo = true;
+    fetch('/api/app/version', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((v) => { if (vivo && v?.apk_url) setApkUrl(v.apk_url); })
+      .catch(() => { /* sin versión publicada: solo se ofrece Google Play */ });
+    return () => { vivo = false; };
+  }, [platform]);
 
   if (!platform) return null;
   if (HIDDEN_PREFIXES.some((p) => pathname === p || pathname.startsWith(p + '/'))) return null;
@@ -80,6 +92,13 @@ export default function AppDownloadBanner() {
           Descargar
         </a>
       </div>
+      {platform === 'android' && apkUrl && (
+        <p className="mx-auto mt-2 max-w-xl text-center text-[11px] text-navy-400">
+          ¿Control DJI RC Plus / RC Pro o sin Google Play?{' '}
+          <a href={apkUrl} className="font-bold text-primary underline">Descargar el APK directo</a>
+          {' '}(luego ábrelo desde Descargas y permite «instalar apps desconocidas»).
+        </p>
+      )}
     </div>
   );
 }

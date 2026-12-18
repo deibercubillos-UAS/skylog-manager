@@ -18,6 +18,7 @@ import { verifyFlightImport } from '@/lib/v2/flightImportToken';
 import { getAuthUser } from '@/lib/v2/authUser';
 import { asBogotaInstant } from '@/lib/v2/dispatchContext';
 import { dbError } from '@/lib/v2/apiErrors';
+import { isPlatformSuperadmin } from '@/lib/v2/platformAdmin';
 
 const VISUAL_CONDITIONS = ['VLOS', 'EVLOS', 'BVLOS'];
 const PAGE_SIZE = 200;
@@ -155,7 +156,11 @@ export async function POST(request) {
   // bloquea: no es un vuelo de la empresa. El hardware manda: se asigna la aeronave cuyo serial coincide
   // (no la que el cliente haya elegido). Si el log no trae serial (algunos modelos de consumo), se
   // permite con la aeronave que el gestor asigne — no se puede verificar la propiedad por hardware.
+  // Cuenta master (superadmin): puede cargar el log de cualquier dron, esté o no en la flota. Si no está, el vuelo se guarda
+  // sin aeronave (no suma horas a ninguna) y el serial del log queda anotado en las notas para no perder el dato.
+  const isMaster = isPlatformSuperadmin(memberships);
   let resolvedAircraftId = aircraftId;
+  let notesText = notes;
   if (imported && typeof aircraftSerial === 'string' && aircraftSerial.trim()) {
     const normSerial = (s) => (typeof s === 'string' ? s.trim().toUpperCase() : '');
     const { data: orgFleet, error: fleetError } = await supabase
@@ -164,10 +169,14 @@ export async function POST(request) {
       .eq('organization_id', organizationId);
     if (fleetError) return Response.json({ error: 'Error verificando la aeronave del log' }, { status: 500 });
     const own = (orgFleet || []).find((a) => normSerial(a.serial_number) === normSerial(aircraftSerial));
-    if (!own) {
+    if (!own && isMaster) {
+      resolvedAircraftId = null;
+      const marca = `Dron fuera de la flota (serial del log: ${aircraftSerial.trim()})`;
+      notesText = typeof notes === 'string' && notes.trim() ? `${notes.trim()}\n${marca}` : marca;
+    } else if (!own) {
       return Response.json({ error: `El dron de este log (serial ${aircraftSerial.trim()}) no está registrado en la flota de tu organización. Regístralo en Flota & Equipo antes de importar sus vuelos.` }, { status: 409 });
     }
-    resolvedAircraftId = own.id;
+    else resolvedAircraftId = own.id;
   }
 
   // La Bitácora (formulario y logs DJI) manda la hora de Colombia SIN zona («2026-11-12T10:00:00»). Guardada así, Postgres
@@ -237,7 +246,7 @@ export async function POST(request) {
       replay_track: validReplayTrack,
       zone_geo: validZoneGeo,
       location: typeof location === 'string' && location.trim() ? location.trim().slice(0, 300) : null,
-      notes: typeof notes === 'string' && notes.trim() ? notes.trim().slice(0, 2000) : null,
+      notes: typeof notesText === 'string' && notesText.trim() ? notesText.trim().slice(0, 2000) : null,
       external_ref: typeof externalRef === 'string' && externalRef.trim() ? externalRef.trim().slice(0, 100) : null,
       flight_rules: flightRules || null,
       // Alertas del log DJI (solo llegan de una importación); forma mínima: lista, tamaño acotado.

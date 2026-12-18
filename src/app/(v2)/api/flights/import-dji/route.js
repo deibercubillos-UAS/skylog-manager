@@ -27,6 +27,7 @@ import { resolveCurrentPerson } from '@/lib/v2/duty';
 import { parseDjiTxtBuffer, errorText } from '@/lib/djiParser';
 import { signFlightImport } from '@/lib/v2/flightImportToken';
 import { getAuthUser } from '@/lib/v2/authUser';
+import { isPlatformSuperadmin } from '@/lib/v2/platformAdmin';
 import { checkRateLimit } from '@/lib/rateLimiter';
 import { checkDjiImportBatch, DJI_IMPORT_LIMITS, buildTelemetryTrack } from '@skylog/domain';
 
@@ -54,7 +55,7 @@ export async function POST(request) {
   const user = await getAuthUser(supabase);
   if (!user) return Response.json({ error: 'No autenticado' }, { status: 401 });
 
-  const { error: resolveError, personId, organizationIds } = await resolveCurrentPerson(supabase, user.id);
+  const { error: resolveError, personId, organizationIds, memberships } = await resolveCurrentPerson(supabase, user.id);
   if (resolveError) return Response.json({ error: 'No se pudo resolver la persona' }, { status: 500 });
   if (!personId) return Response.json({ error: 'Esta cuenta no tiene un registro de Persona vinculado todavía' }, { status: 404 });
 
@@ -90,6 +91,7 @@ export async function POST(request) {
     }
   }
 
+  const isMaster = isPlatformSuperadmin(memberships);
   const results = [];
   for (const file of files) {
     try {
@@ -121,7 +123,8 @@ export async function POST(request) {
       //   no_serial → el log no trae serial (algunos modelos de consumo): no se puede verificar, se asigna a mano.
       const aircraftSerial = parsed._meta?.serial_aeronave_full || parsed.serial_aeronave || null;
       const matchedAircraft = aircraftSerial ? fleetBySerial.get(normSerial(aircraftSerial)) || null : null;
-      const fleetMatch = !aircraftSerial ? 'no_serial' : matchedAircraft ? 'matched' : 'unknown';
+      // 'external': dron fuera de la flota, pero la cuenta master (superadmin) puede importarlo igual.
+      const fleetMatch = !aircraftSerial ? 'no_serial' : matchedAircraft ? 'matched' : isMaster ? 'external' : 'unknown';
       const aircraftLabel = matchedAircraft
         ? `${matchedAircraft.model?.brand || ''} ${matchedAircraft.model?.model || ''} — ${matchedAircraft.serial_number}`.trim()
         : null;

@@ -625,6 +625,11 @@ export default function BitacoraPage() {
                                   <span className="material-symbols-outlined text-sm shrink-0">verified</span>
                                   <span className="truncate">{row.aircraftLabel}</span>
                                 </span>
+                              ) : row.fleetMatch === 'external' ? (
+                                <span className="inline-flex items-center gap-1 text-amber-700 font-semibold text-xs" title={`Dron fuera de la flota · serial del log: ${row.aircraftSerial}`}>
+                                  <span className="material-symbols-outlined text-sm shrink-0">flight</span>
+                                  Fuera de flota
+                                </span>
                               ) : row.fleetMatch === 'unknown' ? (
                                 <span className="inline-flex items-center gap-1 text-red-600 font-semibold text-xs" title={`Serial del log: ${row.aircraftSerial}`}>
                                   <span className="material-symbols-outlined text-sm shrink-0">error</span>
@@ -1121,6 +1126,13 @@ function ImportRowCard({ row, fleet, confirming, onChange, onConfirm, onDiscard 
                 <span className="material-symbols-outlined text-base">verified</span> Aeronave de tu flota
               </p>
               <p className="text-sm font-semibold text-emerald-800">{row.aircraftLabel}</p>
+            </div>
+          ) : row.fleetMatch === 'external' ? (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2">
+              <p className="text-xs font-bold uppercase text-amber-700 flex items-center gap-1">
+                <span className="material-symbols-outlined text-base">flight</span> Dron fuera de la flota
+              </p>
+              <p className="text-sm text-amber-800">Cuenta master: se importa igual, sin aeronave asignada (serial <span className="font-mono">{row.aircraftSerial}</span>, queda en las notas).</p>
             </div>
           ) : row.fleetMatch === 'unknown' ? (
             <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2">

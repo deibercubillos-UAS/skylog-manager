@@ -452,7 +452,7 @@ export default function V2Layout({ children }) {
           <div ref={accountMenuRef} className="relative pt-1">
             {accountMenuOpen && (
               <div className="absolute left-0 right-0 bottom-full mb-2 bg-[#242c3a] border border-white/10 rounded-2xl p-2 shadow-2xl z-30 space-y-0.5">
-                {[...FOOTER_LINKS, ...(context?.isPartner ? [{ name: 'Panel de socio', icon: 'storefront', href: '/socio' }] : []), ...(isSuperadmin ? [{ name: 'Plataforma', icon: 'admin_panel_settings', href: '/admin/plataforma' }, { name: 'Socios (plataforma)', icon: 'handshake', href: '/admin/socios' }] : [])].map((link) => (
+                {[...FOOTER_LINKS, ...(context?.isPartner ? [{ name: 'Panel de socio', icon: 'storefront', href: '/socio' }] : []), ...(context?.organizations?.some((o) => ['admin', 'superadmin'].includes(o.role)) ? [{ name: 'Crear otra organización', icon: 'add_business', href: '/organizacion/nueva' }] : []), ...(isSuperadmin ? [{ name: 'Plataforma', icon: 'admin_panel_settings', href: '/admin/plataforma' }, { name: 'Socios (plataforma)', icon: 'handshake', href: '/admin/socios' }] : [])].map((link) => (
                   <Link
                     prefetch={false}
                     key={link.href}

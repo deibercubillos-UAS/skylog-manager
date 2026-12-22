@@ -33,7 +33,8 @@ export default function CotizacionesPage() {
     return () => { cancel = true; };
   }, []);
 
-  const src = '/herramientas/cotizador/index.html' + (org ? `?org=${encodeURIComponent(org)}` : '');
+  // `v` cambia cuando se actualiza el cotizador (rompe cachés viejos del iframe en navegador y WebView).
+  const src = '/herramientas/cotizador/index.html?v=20261222b' + (org ? `&org=${encodeURIComponent(org)}` : '');
 
   // Mientras se resuelve el org (primer render, antes del efecto) mostramos un
   // lienzo blanco para no cargar el iframe con una URL que luego cambia.

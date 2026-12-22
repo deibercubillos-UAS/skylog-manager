@@ -106,6 +106,12 @@ const nextConfig = {
           ]
         : []),
       {
+        // El cotizador (HTML autónomo dentro de un iframe) siempre se revalida: si no, el navegador o el WebView
+        // siguen mostrando la versión anterior después de publicar cambios.
+        source: '/herramientas/cotizador/index.html',
+        headers: [{ key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' }],
+      },
+      {
         // Robots y sitemap — caché corto para que actualizaciones lleguen rápido
         source: '/(robots.txt|sitemap.xml|manifest.webmanifest)',
         headers: [

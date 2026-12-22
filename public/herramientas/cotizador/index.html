@@ -201,14 +201,19 @@ function buildPdf(jsPDF, D, logo) {
   if (cl.doc) left.push(["NIT / C.C.", cl.doc]);
   if (cl.contact) left.push(["Contacto", cl.contact]);
   const right = [["Ciudad", cl.city], ["Dirección", cl.addr], ["Teléfono", cl.phone], ["Correo", cl.email]].filter(r => (r[1] || "").trim());
-  const boxH = Math.max(86, 50 + Math.max(left.length, right.length) * 15 + 14);
+  // El nombre del cliente se parte en líneas dentro de la columna izquierda (antes se salía de la caja y pisaba «Ciudad»).
+  const nameSize = 11, nameLH = 13.5, nameW = CW * 0.48 - 16 - 14;
+  doc.setFont("helvetica", "bold"); doc.setFontSize(nameSize);
+  const nameLines = doc.splitTextToSize(cl.name || "—", nameW);
+  const extra = (nameLines.length - 1) * nameLH;
+  const boxH = Math.max(86, 50 + Math.max(left.length * 15 + extra, right.length * 15) + 14);
   doc.setDrawColor(...C.hair); doc.setLineWidth(0.9);
   doc.roundedRect(M, y, CW, boxH, 9, 9, "S");
   const mid = M + CW * 0.48;
   doc.line(mid, y + 1, mid, y + boxH - 1);
   T("DIRIGIDA A", M + 16, y + 22, { b: 1, s: 6, c: C.navy, sp: 1.6 });
-  T(cl.name || "—", M + 16, y + 41, { b: 1, s: 13, c: C.navy });
-  left.forEach((r, i) => { T(r[0], M + 16, y + 60 + i * 15, { s: 8.5 }); T(r[1], M + 78, y + 60 + i * 15, { b: 1, s: 8.5, c: C.navy }); });
+  nameLines.forEach((ln, i) => T(ln, M + 16, y + 41 + i * nameLH, { b: 1, s: nameSize, c: C.navy }));
+  left.forEach((r, i) => { T(r[0], M + 16, y + 60 + extra + i * 15, { s: 8.5 }); T(r[1], M + 78, y + 60 + extra + i * 15, { b: 1, s: 8.5, c: C.navy }); });
   T("DETALLES DEL CLIENTE", mid + 16, y + 22, { b: 1, s: 6, c: C.navy, sp: 1.6 });
   right.forEach((r, i) => {
     T(r[0], mid + 16, y + 42 + i * 15, { s: 8.5 });

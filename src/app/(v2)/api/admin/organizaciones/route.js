@@ -5,6 +5,7 @@ import { requireSuperadmin } from '@/lib/v2/platformAdmin';
 import { PLANS, PLAN_LABELS } from '@/lib/v2/planLimits';
 import { logAudit } from '@/lib/v2/auditLog';
 import { loadOrgPlans } from '@/lib/v2/adminOrgPlans';
+import { dbError } from '@/lib/v2/apiErrors';
 import { normalizeLimitsOverride } from '@skylog/domain';
 
 export const dynamic = 'force-dynamic';
@@ -113,9 +114,6 @@ export async function DELETE(request) {
   if (g.error) return g.error;
   const { organization_id, confirmName } = await request.json().catch(() => ({}));
   if (!organization_id) return bad('organization_id requerido');
-  // Límites ajustados para esta organización (opcional): número, ilimitado (null) o, si no se envía la llave, el del plan.
-  const limits = limits_override === undefined ? null : normalizeLimitsOverride(limits_override);
-  if (limits?.error) return bad(limits.error);
   const { data: org } = await g.admin.from('organizations').select('id, company_name').eq('id', organization_id).maybeSingle();
   if (!org) return bad('Organización no encontrada', 404);
   if (String(confirmName || '').trim() !== org.company_name) return bad('Escribe el nombre exacto de la organización para confirmar.');
@@ -127,7 +125,7 @@ export async function DELETE(request) {
   if (error) {
     const retained = error.code === '23001' || /retenci|custodia/i.test(error.message);
     if (retained) return bad(`No se puede eliminar: ${error.message} Solo podrá eliminarse cuando venza la retención; mientras tanto, déjala sin plan.`, 409);
-    return bad(error.message, 500);
+    return dbError(error, 'admin/organizaciones DELETE');
   }
   return Response.json({ ok: true });
 }

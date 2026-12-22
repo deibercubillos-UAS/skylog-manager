@@ -513,7 +513,7 @@ renderItems();refresh();
     renderItems(); refresh();
   }
   function entrarEdicion(row){
-    if(row.form){ loadForm(row.form); }
+    if(row.form&&row.form.client){ loadForm(row.form); }
     else {
       S.client.name=row.cliente_nombre||''; S.client.doc=row.cliente_documento||'';
       if(Array.isArray(row.detalle)&&row.detalle.length) S.items=row.detalle;
@@ -524,7 +524,7 @@ renderItems();refresh();
     S.num=row.numero; if(numInput){ numInput.value=row.numero; numInput.title='Editando esta cotización'; }
     banner.textContent='✏️ Editando '+row.numero+' — al descargar se actualizará (mismo número)';
     banner.style.display='block';
-    closeHist(); window.scrollTo({top:0}); toast('Editando '+row.numero);
+    window.scrollTo({top:0}); toast('Editando '+row.numero);
   }
   function salirEdicion(){ editandoId=null; banner.style.display='none'; if(numInput) numInput.title='Número automático y consecutivo'; }
 
@@ -567,35 +567,54 @@ renderItems();refresh();
     nextNumber();
   };
 
-  // ===== Historial (panel modal, con edición) =====
-  const bar=document.querySelector('.bar .in');
-  const histBtn=document.createElement('button'); histBtn.type='button'; histBtn.textContent='Historial';
-  if(bar){ bar.insertBefore(histBtn, document.getElementById('newq')); }
-  const overlay=document.createElement('div');
-  overlay.style.cssText='position:fixed;inset:0;background:rgba(17,24,39,.45);display:none;z-index:50;padding:24px;overflow:auto';
-  overlay.innerHTML='<div style="max-width:940px;margin:0 auto;background:#fff;border-radius:6px;padding:16px">'
-    +'<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><h2 style="font-size:16px;margin:0 auto 0 0">Historial de cotizaciones</h2><button type="button" id="hist_close">Cerrar</button></div>'
+  // ===== Pestañas superiores: «Cotización» (formulario) y «Cotizaciones anteriores» (buscar y editar) =====
+  const wrapEl=document.querySelector('.wrap');
+  const tabs=document.createElement('div');
+  tabs.style.cssText='background:#fff;border-bottom:1px solid #E5E7EB;position:sticky;top:53px;z-index:4';
+  tabs.innerHTML='<div style="max-width:1000px;margin:0 auto;padding:0 16px;display:flex;gap:4px">'
+    +'<button type="button" id="tab_form" style="border:0;background:none;padding:10px 14px;font-weight:600;cursor:pointer;border-bottom:3px solid transparent">Cotización</button>'
+    +'<button type="button" id="tab_hist" style="border:0;background:none;padding:10px 14px;font-weight:600;cursor:pointer;border-bottom:3px solid transparent">Cotizaciones anteriores</button></div>';
+  barEl.insertAdjacentElement('afterend', tabs);
+  const histView=document.createElement('div');
+  histView.className='wrap'; histView.style.display='none';
+  histView.innerHTML='<div class="box"><h2>Cotizaciones anteriores</h2>'
+    +'<input id="hist_q" type="search" placeholder="Buscar por número, cliente o NIT…" style="width:100%;margin-bottom:10px">'
     +'<div class="tw" id="hist_body"><p style="color:#6B7280">Cargando…</p></div></div>';
-  document.body.appendChild(overlay);
-  function closeHist(){ overlay.style.display='none'; }
-  overlay.querySelector('#hist_close').onclick=closeHist;
-  overlay.addEventListener('click',e=>{ if(e.target===overlay) closeHist(); });
-  histBtn.onclick=async function(){
-    overlay.style.display='block';
-    const body=overlay.querySelector('#hist_body'); body.innerHTML='<p style="color:#6B7280">Cargando…</p>';
+  wrapEl.insertAdjacentElement('afterend', histView);
+  const tabForm=tabs.querySelector('#tab_form'), tabHist=tabs.querySelector('#tab_hist');
+  const norm=t=>String(t==null?'':t).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  let histRows=[];
+  function paintTabs(hist){
+    tabForm.style.color=hist?'#6B7280':'#1769E0'; tabForm.style.borderBottomColor=hist?'transparent':'#1769E0';
+    tabHist.style.color=hist?'#1769E0':'#6B7280'; tabHist.style.borderBottomColor=hist?'#1769E0':'transparent';
+  }
+  function showForm(){ histView.style.display='none'; wrapEl.style.display=''; paintTabs(false); window.scrollTo({top:0}); }
+  function paintHist(){
+    const body=histView.querySelector('#hist_body');
+    const q=norm(histView.querySelector('#hist_q').value).trim();
+    const rows=q?histRows.filter(c=>norm(c.numero+' '+(c.cliente_nombre||'')+' '+(c.cliente_documento||'')).includes(q)):histRows;
+    if(!histRows.length){ body.innerHTML='<p style="color:#6B7280">Aún no hay cotizaciones.</p>'; return; }
+    if(!rows.length){ body.innerHTML='<p style="color:#6B7280">Ninguna cotización coincide con la búsqueda.</p>'; return; }
+    const fd=iso=>{ try{ return new Date(iso).toLocaleDateString('es-CO',{year:'numeric',month:'short',day:'2-digit'}); }catch(e){ return ''; } };
+    body.innerHTML='<table><thead><tr><th>Número</th><th>Fecha</th><th>Cliente</th><th class="r">Total</th><th></th></tr></thead><tbody>'
+      +rows.map(c=>'<tr><td>'+escH(c.numero)+'</td><td>'+fd(c.created_at)+'</td><td>'+escH(c.cliente_nombre||'')+(c.cliente_documento?(' <span style="color:#6B7280">· '+escH(c.cliente_documento)+'</span>'):'')+'</td><td class="r">'+(c.total!=null?fmtCOP(c.total):'')+'</td>'
+        +'<td class="r"><button type="button" data-edit="'+escH(c.id)+'" style="color:#1769E0;font-weight:600;background:none;border:none;cursor:pointer">Editar</button></td></tr>').join('')
+      +'</tbody></table>';
+    body.querySelectorAll('button[data-edit]').forEach(b=>{ b.onclick=()=>{ const row=histRows.find(x=>x.id===b.getAttribute('data-edit')); if(row){ entrarEdicion(row); showForm(); } }; });
+  }
+  async function showHist(){
+    wrapEl.style.display='none'; histView.style.display=''; paintTabs(true); window.scrollTo({top:0});
+    const body=histView.querySelector('#hist_body'); body.innerHTML='<p style="color:#6B7280">Cargando…</p>';
     try{
       const r=await fetch('/api/cotizaciones?organizationId='+encodeURIComponent(org),{credentials:'same-origin'});
       if(!r.ok){ body.innerHTML='<p style="color:#B91C1C">No se pudo cargar el historial.</p>'; return; }
-      const j=await r.json(); const rows=(j&&j.cotizaciones)||[];
-      if(!rows.length){ body.innerHTML='<p style="color:#6B7280">Aún no hay cotizaciones.</p>'; return; }
-      const fdate=iso=>{ try{ return new Date(iso).toLocaleDateString('es-CO',{year:'numeric',month:'short',day:'2-digit'}); }catch(e){ return ''; } };
-      body.innerHTML='<table><thead><tr><th>Número</th><th>Fecha</th><th>Cliente</th><th class="r">Total</th><th></th></tr></thead><tbody>'
-        +rows.map(c=>'<tr><td>'+escH(c.numero)+'</td><td>'+fdate(c.created_at)+'</td><td>'+escH(c.cliente_nombre||'')+(c.cliente_documento?(' <span style="color:#6B7280">· '+escH(c.cliente_documento)+'</span>'):'')+'</td><td class="r">'+(c.total!=null?fmtCOP(c.total):'')+'</td>'
-          +'<td class="r"><button type="button" data-edit="'+escH(c.id)+'" style="color:#1769E0;font-weight:600;background:none;border:none;cursor:pointer">Editar</button></td></tr>').join('')
-        +'</tbody></table>';
-      body.querySelectorAll('button[data-edit]').forEach(b=>{ b.onclick=()=>{ const row=rows.find(x=>x.id===b.getAttribute('data-edit')); if(row) entrarEdicion(row); }; });
+      const j=await r.json(); histRows=(j&&j.cotizaciones)||[]; paintHist();
     }catch(e){ body.innerHTML='<p style="color:#B91C1C">Error al cargar el historial.</p>'; }
-  };
+  }
+  tabForm.onclick=showForm; tabHist.onclick=showHist;
+  histView.querySelector('#hist_q').oninput=paintHist;
+  paintTabs(false);
+  $("#newq").addEventListener('click', showForm);
 
   await nextNumber(); await loadClients();
 })();

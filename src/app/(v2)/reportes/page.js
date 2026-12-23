@@ -29,6 +29,7 @@ import {
   generateMissionsReportPdf,
   generateEtaReportPdf,
   generateManualAckPdf,
+  generatePreflightChecklistPdf,
 } from '@/lib/v2/reportGenerators';
 import { fetchDutyContext, pickOrganizationId } from '@/lib/v2/dutyContextClient';
 
@@ -44,6 +45,7 @@ const REPORT_DEFS = [
   { key: 'proveedores_auditoria', title: 'Formato de Auditoría al Proveedor', description: 'Formato imprimible por proveedor con el checklist que configuró la organización (documentos, herramientas, infraestructura…).', icon: 'fact_check', tile: 'bg-sky-700 text-white', wash: 'from-sky-50 to-white', needsSupplier: true },
   { key: 'duty', title: 'Tiempos de Servicio', description: 'Registro diario por piloto — §100.540.', icon: 'schedule', tile: 'bg-indigo-500 text-white', wash: 'from-indigo-50 to-white', needsPeriod: true },
   { key: 'programacion', title: 'Programación y Autorizaciones', description: 'Expediente por autorización + análisis de riesgos.', icon: 'event_available', tile: 'bg-teal-500 text-white', wash: 'from-teal-50 to-white', needsPeriod: true },
+  { key: 'prevuelo', title: 'Lista de chequeo pre-vuelo', description: 'Formato imprimible con los pasos de tus listas de la categoría Prevuelo, casillas Sí / No / N/A, datos del vuelo y firmas.', icon: 'checklist', tile: 'bg-lime-600 text-white', wash: 'from-lime-50 to-white', needsChecklist: true },
   { key: 'acuse_manuales', title: 'Acuse de recibo de manuales y documentación', description: 'Formato por persona con los manuales vigentes (versión y vigencia), constancia de recibo y firmas. Si ya confirmó la lectura en BitaFly, sale la fecha.', icon: 'draw', tile: 'bg-rose-500 text-white', wash: 'from-rose-50 to-white', needsMember: true },
   { key: 'eta', title: 'Equipo Tecnológico Asociado', description: 'Ficha con número RETA.', icon: 'dns', tile: 'bg-fuchsia-500 text-white', wash: 'from-fuchsia-50 to-white' },
 ];
@@ -74,6 +76,8 @@ export default function ReportesPage() {
   const [batteryId, setBatteryId] = useState('');
   const [memberList, setMemberList] = useState([]);
   const [memberId, setMemberId] = useState('');
+  const [checklistList, setChecklistList] = useState([]);
+  const [checklistId, setChecklistId] = useState('');
   const [supplierId, setSupplierId] = useState('');
   const [trainingType, setTrainingType] = useState(TRAINING_TYPES[0]);
   const [busy, setBusy] = useState(false);
@@ -112,6 +116,10 @@ export default function ReportesPage() {
     fetch(`/api/reportes/acuse-manuales?organizationId=${orgId}&list=1`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => setMemberList(d?.people || []))
+      .catch(() => {});
+    fetch(`/api/reportes/prevuelo?organizationId=${orgId}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setChecklistList(d?.checklists || []))
       .catch(() => {});
     const [aRes, sRes, pRes, bRes] = await Promise.all([fetch(`/api/reportes/flota?organizationId=${orgId}`), fetch(`/api/proveedores/suppliers?organizationId=${orgId}`), fetch(`/api/reportes/bitacora-piloto?organizationId=${orgId}&list=1`), fetch(`/api/reportes/baterias?organizationId=${orgId}`)]);
     const aData = await aRes.json();
@@ -235,6 +243,11 @@ export default function ReportesPage() {
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Error consultando programación');
         await generateMissionsReportPdf(data.missions, { orgName, logoUrl, format: fmt, periodLabel });
+      } else if (def.key === 'prevuelo') {
+        const res = await fetch(`/api/reportes/prevuelo?${new URLSearchParams({ organizationId, ...(checklistId && { checklistId }) })}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Error consultando las listas de chequeo');
+        await generatePreflightChecklistPdf(data, { orgName, logoUrl, format: fmt });
       } else if (def.key === 'acuse_manuales') {
         const res = await fetch(`/api/reportes/acuse-manuales?${new URLSearchParams({ organizationId, ...(memberId && { personId: memberId }) })}`);
         const data = await res.json();
@@ -276,6 +289,7 @@ export default function ReportesPage() {
         case 'duty': await generateDutyReportPdf([], base); break;
         case 'programacion': await generateMissionsReportPdf([], base); break;
         case 'eta': await generateEtaReportPdf([], base); break;
+        case 'prevuelo': await generatePreflightChecklistPdf({ checklists: [], org: null }, base); break;
         case 'acuse_manuales': await generateManualAckPdf({ manuals: [], person: null, org: null }, base); break;
         default: throw new Error('Este formato no admite versión en blanco.');
       }
@@ -367,6 +381,20 @@ export default function ReportesPage() {
                       </option>
                     ))}
                   </select>
+                </div>
+              )}
+              {def.needsChecklist && (
+                <div>
+                  <label className="text-xs font-medium text-navy-400 block mb-1">Lista (vacío = todas las listas Prevuelo)</label>
+                  <select value={checklistId} onChange={(e) => setChecklistId(e.target.value)} className="text-sm border border-navy-200 rounded-lg px-2 py-1.5 min-w-[240px]">
+                    <option value="">Todas las listas Prevuelo</option>
+                    {checklistList.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                  {checklistList.length === 0 && <p className="text-[11px] text-navy-400 mt-1">Aún no tienes listas Prevuelo: saldrá una hoja con renglones en blanco. Créalas en Listas de Chequeo.</p>}
                 </div>
               )}
               {def.needsMember && (

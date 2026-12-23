@@ -609,6 +609,72 @@ export async function generateManualAckPdf({ manuals, person, org }, { orgName, 
   doc.save(`acuse-recibo-manuales-${slugify(orgName)}${person?.fullName ? `-${slugify(person.fullName)}` : ''}.pdf`);
 }
 
+// Lista de chequeo pre-vuelo: una hoja por cada lista de la categoría «Prevuelo» que configuró la organización (sus pasos,
+// tal cual), con casillas Sí / No / N/A y observaciones, datos del vuelo y firmas para diligenciar a mano. Los pasos son
+// los de la organización: no se inventan; sin listas configuradas sale una hoja con renglones vacíos.
+const PREFLIGHT_MIN_ROWS = 14;
+export async function generatePreflightChecklistPdf({ checklists, org }, { orgName, logoUrl, format }) {
+  const { jsPDF } = await import('jspdf');
+  const logo = (await resolveLogo(logoUrl)) || (await fetchBitaflyLogo());
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const nit = org?.nit ? `NIT: ${org.nit}` : '';
+  const palette = formPalette(await dominantLogoColor(logo));
+  const title = 'LISTA DE CHEQUEO PRE-VUELO';
+  const footer = `Lista de chequeo pre-vuelo · Generado el ${new Date().toLocaleString('es-CO')} · Creado con BITAFLY`;
+  const cols = [{ w: 10, label: 'N.º' }, { w: 100, label: 'Ítem a verificar' }, { w: 12, label: 'Sí' }, { w: 12, label: 'No' }, { w: 12, label: 'N/A' }, { w: 44, label: 'Observaciones' }];
+  const list = checklists && checklists.length ? checklists : [{ name: '', version: '', steps: [] }];
+
+  list.forEach((cl, idx) => {
+    if (idx > 0) doc.addPage();
+    let kit = createFormKit(doc, { logo, nit, title, format, palette, width: 190 });
+    kit.header();
+    const newPage = () => {
+      kit.footnote(footer);
+      doc.addPage();
+      kit = createFormKit(doc, { logo, nit, title, format, palette, width: 190 });
+      kit.header();
+      kit.section('ÍTEMS A VERIFICAR (continuación)');
+      kit.tableHead(cols);
+    };
+    const ensure = (h) => { if (kit.y + h > 268) newPage(); };
+
+    kit.section('DATOS DEL VUELO');
+    kit.row([{ w: 40, label: 'Fecha' }, { w: 30, label: 'Hora' }, { w: 60, label: 'Piloto' }, { w: 60, label: 'Aeronave (serial / matrícula)' }], []);
+    kit.row([{ w: 70, label: 'Lugar de operación' }, { w: 60, label: 'Misión / orden de vuelo' }, { w: 60, label: 'Lista aplicada' }], ['', '', cl.name ? `${cl.name}${cl.version ? ` v${cl.version}` : ''}` : '']);
+    kit.section('ÍTEMS A VERIFICAR');
+    kit.tableHead(cols);
+
+    const steps = cl.steps || [];
+    const total = Math.max(PREFLIGHT_MIN_ROWS, steps.length);
+    for (let i = 0; i < total; i += 1) {
+      const text = steps[i] || '';
+      doc.setFontSize(8);
+      const lines = text ? doc.splitTextToSize(String(text), cols[1].w - 4) : [];
+      const h = Math.max(7, lines.length * 3.8 + 3);
+      ensure(h);
+      let x = FORM_L;
+      cols.forEach((c) => { doc.rect(x, kit.y, c.w, h); x += c.w; });
+      if (text) {
+        doc.text(String(i + 1), FORM_L + cols[0].w / 2, kit.y + h / 2 + 1.2, { align: 'center' });
+        doc.text(lines, FORM_L + cols[0].w + 2, kit.y + 4);
+      }
+      kit.y += h;
+    }
+
+    ensure(62);
+    kit.section('OBSERVACIONES / NOVEDADES');
+    kit.box('', 18);
+    kit.section('RESULTADO');
+    kit.row([{ w: 95, label: 'Apto para el vuelo' }, { w: 95, label: 'No apto — motivo' }], ['Sí [   ]          No [   ]', '']);
+    kit.section('FIRMAS');
+    kit.row([{ w: 95, label: 'Piloto (nombre y firma)' }, { w: 95, label: 'Revisó (nombre y firma)' }], []);
+    kit.box('', 12);
+    kit.footnote(footer);
+  });
+
+  doc.save(`lista-chequeo-prevuelo-${slugify(orgName)}.pdf`);
+}
+
 // Control de Baterías: una hoja por batería (serie, marca, modelo) con el estado vigente en la primera fila del registro
 // de uso (ciclos y condición reales) y filas en blanco para anotar cada uso. Sin baterías sale una hoja en blanco.
 export async function generateBatteryReportPdf({ batteries, org }, { orgName, logoUrl, format }) {

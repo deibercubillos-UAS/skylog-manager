@@ -14,7 +14,7 @@ import { Hero, SectionTitle, StatCard, AlertList, QuickActions, Panel, whenLabel
 const QUICK = [
   { icon: 'group', label: 'Personas', href: '/flota/tripulacion' },
   { icon: 'workspace_premium', label: 'Suscripción', href: '/suscripcion' },
-  { icon: 'description', label: 'Reportes', href: '/reportes' },
+  { icon: 'description', label: 'Formatos', href: '/reportes' },
   { icon: 'apartment', label: 'Organización', href: '/organizacion' },
 ];
 
@@ -101,7 +101,7 @@ export default function GerenteGeneralDashboard({ fullName, orgName, data }) {
       </section>
 
       <div className="grid lg:grid-cols-2 gap-5">
-        <Panel title="Salud de la organización" action={{ label: 'Reportes', href: '/reportes' }}>
+        <Panel title="Salud de la organización" action={{ label: 'Formatos', href: '/reportes' }}>
           <ul className="divide-y divide-navy-50">
             <HealthRow icon="flight_takeoff" label="Operación" note={`${missionsThisWeek} misión${missionsThisWeek !== 1 ? 'es' : ''} esta semana`} value={`${flightsThisMonth} vuelos`} tone="ok" />
             <HealthRow icon="health_and_safety" label="Seguridad" note={`${casesOpen} caso${casesOpen !== 1 ? 's' : ''} abierto${casesOpen !== 1 ? 's' : ''}`} value={reportsToAnalyze === 0 && morToFile === 0 ? 'Al día' : `${reportsToAnalyze + morToFile} pend.`} tone={morToFile > 0 ? 'danger' : reportsToAnalyze > 0 ? 'warn' : 'ok'} />

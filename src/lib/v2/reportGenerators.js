@@ -544,6 +544,71 @@ export async function generateSupplierAuditFormPdf({ suppliers, criteria, org },
   doc.save(`auditoria-proveedores-formato-${slugify(orgName)}.pdf`);
 }
 
+// Acuse de recibo de manuales y documentación: formato imprimible (una persona) con la lista de los manuales vigentes de
+// la organización —título, categoría, versión y vigencia—, constancia de recibo y firmas. La fecha de recibo se llena solo
+// si la persona ya confirmó la lectura en BitaFly; lo demás (documento de identidad, firma, observaciones) queda en blanco.
+// Sin manuales (o en blanco) salen renglones vacíos para escribirlos a mano.
+const ACUSE_MIN_ROWS = 12;
+export async function generateManualAckPdf({ manuals, person, org }, { orgName, logoUrl, format }) {
+  const { jsPDF } = await import('jspdf');
+  const logo = (await resolveLogo(logoUrl)) || (await fetchBitaflyLogo());
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const nit = org?.nit ? `NIT: ${org.nit}` : '';
+  const palette = formPalette(await dominantLogoColor(logo));
+  const title = 'ACUSE DE RECIBO DE MANUALES Y DOCUMENTACIÓN';
+  const footer = `Acuse de recibo · Generado el ${new Date().toLocaleString('es-CO')} · Creado con BITAFLY`;
+  const cols = [{ w: 10, label: 'N.º' }, { w: 66, label: 'Documento / manual' }, { w: 16, label: 'Versión' }, { w: 24, label: 'Vigente desde' }, { w: 26, label: 'Fecha de recibo' }, { w: 48, label: 'Firma' }];
+  const rows = manuals || [];
+  const entity = (orgName || 'la organización').trim();
+
+  let kit = createFormKit(doc, { logo, nit, title, format, palette, width: 190 });
+  kit.header();
+  const newPage = () => {
+    kit.footnote(footer);
+    doc.addPage();
+    kit = createFormKit(doc, { logo, nit, title, format, palette, width: 190 });
+    kit.header();
+    kit.section('DOCUMENTOS RECIBIDOS (continuación)');
+    kit.tableHead(cols);
+  };
+  const ensure = (h) => { if (kit.y + h > 268) newPage(); };
+
+  kit.section('DATOS DE QUIEN RECIBE');
+  kit.row([{ w: 80, label: 'Nombre completo' }, { w: 50, label: 'Cargo / rol' }, { w: 60, label: 'Documento de identidad' }], [person?.fullName, person?.roleLabel, '']);
+  kit.section('CONSTANCIA');
+  kit.box(`Declaro que he recibido de ${entity} los manuales y documentos relacionados a continuación, en la versión indicada; que los he leído y comprendido, y que me comprometo a aplicarlos en el desarrollo de mis funciones y a consultar la versión vigente cada vez que se actualicen.`, 18);
+  kit.section('DOCUMENTOS RECIBIDOS');
+  kit.tableHead(cols);
+
+  const total = Math.max(ACUSE_MIN_ROWS, rows.length);
+  for (let i = 0; i < total; i += 1) {
+    const m = rows[i];
+    const label = m ? (m.category ? `${m.title} (${m.category})` : m.title) : '';
+    doc.setFontSize(8);
+    const lines = label ? doc.splitTextToSize(String(label), cols[1].w - 4) : [];
+    const h = Math.max(9, lines.length * 3.8 + 3);
+    ensure(h);
+    let x = FORM_L;
+    cols.forEach((c) => { doc.rect(x, kit.y, c.w, h); x += c.w; });
+    doc.setFontSize(8);
+    doc.text(String(i + 1), FORM_L + cols[0].w / 2, kit.y + h / 2 + 1.2, { align: 'center' });
+    if (lines.length) doc.text(lines, FORM_L + cols[0].w + 2, kit.y + 4);
+    if (m?.version) doc.text(String(m.version), FORM_L + cols[0].w + cols[1].w + cols[2].w / 2, kit.y + h / 2 + 1.2, { align: 'center', maxWidth: cols[2].w - 2 });
+    if (m?.effectiveDate) doc.text(fmtDate(m.effectiveDate), FORM_L + cols[0].w + cols[1].w + cols[2].w + cols[3].w / 2, kit.y + h / 2 + 1.2, { align: 'center' });
+    if (m?.acknowledgedAt) doc.text(fmtDate(m.acknowledgedAt), FORM_L + cols[0].w + cols[1].w + cols[2].w + cols[3].w + cols[4].w / 2, kit.y + h / 2 + 1.2, { align: 'center' });
+    kit.y += h;
+  }
+
+  ensure(64);
+  kit.section('OBSERVACIONES');
+  kit.box('', 20);
+  kit.section('FIRMAS');
+  kit.row([{ w: 95, label: 'Firma de quien recibe' }, { w: 95, label: `Entregado por (nombre, cargo y firma) — ${entity}` }], []);
+  kit.box('', 14);
+  kit.footnote(footer);
+  doc.save(`acuse-recibo-manuales-${slugify(orgName)}${person?.fullName ? `-${slugify(person.fullName)}` : ''}.pdf`);
+}
+
 // Control de Baterías: una hoja por batería (serie, marca, modelo) con el estado vigente en la primera fila del registro
 // de uso (ciclos y condición reales) y filas en blanco para anotar cada uso. Sin baterías sale una hoja en blanco.
 export async function generateBatteryReportPdf({ batteries, org }, { orgName, logoUrl, format }) {

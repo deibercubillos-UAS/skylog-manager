@@ -28,6 +28,7 @@ import {
   generateDutyReportPdf,
   generateMissionsReportPdf,
   generateEtaReportPdf,
+  generateManualAckPdf,
 } from '@/lib/v2/reportGenerators';
 import { fetchDutyContext, pickOrganizationId } from '@/lib/v2/dutyContextClient';
 
@@ -43,6 +44,7 @@ const REPORT_DEFS = [
   { key: 'proveedores_auditoria', title: 'Formato de Auditoría al Proveedor', description: 'Formato imprimible por proveedor con el checklist que configuró la organización (documentos, herramientas, infraestructura…).', icon: 'fact_check', tile: 'bg-sky-700 text-white', wash: 'from-sky-50 to-white', needsSupplier: true },
   { key: 'duty', title: 'Tiempos de Servicio', description: 'Registro diario por piloto — §100.540.', icon: 'schedule', tile: 'bg-indigo-500 text-white', wash: 'from-indigo-50 to-white', needsPeriod: true },
   { key: 'programacion', title: 'Programación y Autorizaciones', description: 'Expediente por autorización + análisis de riesgos.', icon: 'event_available', tile: 'bg-teal-500 text-white', wash: 'from-teal-50 to-white', needsPeriod: true },
+  { key: 'acuse_manuales', title: 'Acuse de recibo de manuales y documentación', description: 'Formato por persona con los manuales vigentes (versión y vigencia), constancia de recibo y firmas. Si ya confirmó la lectura en BitaFly, sale la fecha.', icon: 'draw', tile: 'bg-rose-500 text-white', wash: 'from-rose-50 to-white', needsMember: true },
   { key: 'eta', title: 'Equipo Tecnológico Asociado', description: 'Ficha con número RETA.', icon: 'dns', tile: 'bg-fuchsia-500 text-white', wash: 'from-fuchsia-50 to-white' },
 ];
 
@@ -70,6 +72,8 @@ export default function ReportesPage() {
   const [pilotId, setPilotId] = useState('');
   const [batteryList, setBatteryList] = useState([]);
   const [batteryId, setBatteryId] = useState('');
+  const [memberList, setMemberList] = useState([]);
+  const [memberId, setMemberId] = useState('');
   const [supplierId, setSupplierId] = useState('');
   const [trainingType, setTrainingType] = useState(TRAINING_TYPES[0]);
   const [busy, setBusy] = useState(false);
@@ -105,6 +109,10 @@ export default function ReportesPage() {
 
   const loadFilters = useCallback(async (orgId) => {
     if (!orgId) return;
+    fetch(`/api/reportes/acuse-manuales?organizationId=${orgId}&list=1`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setMemberList(d?.people || []))
+      .catch(() => {});
     const [aRes, sRes, pRes, bRes] = await Promise.all([fetch(`/api/reportes/flota?organizationId=${orgId}`), fetch(`/api/proveedores/suppliers?organizationId=${orgId}`), fetch(`/api/reportes/bitacora-piloto?organizationId=${orgId}&list=1`), fetch(`/api/reportes/baterias?organizationId=${orgId}`)]);
     const aData = await aRes.json();
     const sData = await sRes.json();
@@ -227,6 +235,11 @@ export default function ReportesPage() {
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Error consultando programación');
         await generateMissionsReportPdf(data.missions, { orgName, logoUrl, format: fmt, periodLabel });
+      } else if (def.key === 'acuse_manuales') {
+        const res = await fetch(`/api/reportes/acuse-manuales?${new URLSearchParams({ organizationId, ...(memberId && { personId: memberId }) })}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Error consultando los manuales');
+        await generateManualAckPdf(data, { orgName, logoUrl, format: fmt });
       } else if (def.key === 'eta') {
         const res = await fetch(`/api/reportes/eta?organizationId=${organizationId}`);
         const data = await res.json();
@@ -263,6 +276,7 @@ export default function ReportesPage() {
         case 'duty': await generateDutyReportPdf([], base); break;
         case 'programacion': await generateMissionsReportPdf([], base); break;
         case 'eta': await generateEtaReportPdf([], base); break;
+        case 'acuse_manuales': await generateManualAckPdf({ manuals: [], person: null, org: null }, base); break;
         default: throw new Error('Este formato no admite versión en blanco.');
       }
     } catch (e) {
@@ -277,7 +291,7 @@ export default function ReportesPage() {
   if (!context?.personId) {
     return (
       <div>
-        <SectionHero eyebrow="Documentación" title="Reportes" description="Descarga en PDF de los formatos operativos disponibles." />
+        <SectionHero eyebrow="Documentación" title="Formatos" description="Descarga en PDF de los formatos operativos disponibles." />
         <p className="text-sm text-navy-400 mt-4">Esta cuenta no tiene todavía un registro de Persona vinculado.</p>
       </div>
     );
@@ -286,15 +300,15 @@ export default function ReportesPage() {
   if (!canSee) {
     return (
       <div>
-        <SectionHero eyebrow="Documentación" title="Reportes" description="Descarga en PDF de los formatos operativos disponibles." />
-        <p className="text-sm text-navy-400 mt-4">Solo un gestor (Jefe de Pilotos, Gerente SMS, Gerente General) puede generar reportes.</p>
+        <SectionHero eyebrow="Documentación" title="Formatos" description="Descarga en PDF de los formatos operativos disponibles." />
+        <p className="text-sm text-navy-400 mt-4">Solo un gestor (Jefe de Pilotos, Gerente SMS, Gerente General) puede generar formatos.</p>
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      <SectionHero eyebrow="Documentación" title="Reportes" description="Descarga en PDF de los formatos operativos disponibles — cada uno se genera al momento, con el logo y nombre de tu organización." metric={{ value: REPORT_DEFS.length, label: 'Formatos' }} />
+      <SectionHero eyebrow="Documentación" title="Formatos" description="Descarga en PDF de los formatos operativos disponibles — cada uno se genera al momento, con el logo y nombre de tu organización." metric={{ value: REPORT_DEFS.length, label: 'Formatos' }} />
 
       {error && <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</p>}
 
@@ -350,6 +364,19 @@ export default function ReportesPage() {
                       <option key={b.id} value={b.id}>
                         {b.serial_number}
                         {b.model ? ` — ${b.model}` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              {def.needsMember && (
+                <div>
+                  <label className="text-xs font-medium text-navy-400 block mb-1">Persona (vacío = formato sin nombre, para diligenciar a mano)</label>
+                  <select value={memberId} onChange={(e) => setMemberId(e.target.value)} className="text-sm border border-navy-200 rounded-lg px-2 py-1.5 min-w-[240px]">
+                    <option value="">Sin nombre</option>
+                    {memberList.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.fullName} — {p.roleLabel}
                       </option>
                     ))}
                   </select>

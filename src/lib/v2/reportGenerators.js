@@ -190,8 +190,8 @@ const hoursLabel = (h, digits = 1) => (h != null && h !== '' ? `${Number(h).toFi
 const statusLabel = (st) => (st === 'disponible' || st === 'operativa' ? 'Activa' : st ? 'Inactiva' : '');
 
 // Una hoja del Libro de Vuelo (un vuelo, o en blanco si `f` viene vacío). Compartida por el Libro de Vuelo y el formato unificado.
-function drawFlightSheet(doc, { logo, nit, fmt, palette, periodLabel, extra, empty }, f) {
-  const kit = createFormKit(doc, { logo, nit, title: 'LIBRO DE VUELO', format: fmt, palette });
+function drawFlightSheet(doc, { logo, nit, fmt, palette, periodLabel, extra, empty, title = 'LIBRO DE VUELO' }, f) {
+  const kit = createFormKit(doc, { logo, nit, title, format: fmt, palette });
   kit.header();
 
   // Sin vuelos pero con una aeronave elegida: el formato sale con los datos de esa aeronave.
@@ -260,6 +260,7 @@ export async function generateFlightLogPdf(flights, { orgName, logoUrl, periodLa
 // acumulados y mantenimiento) y después una hoja por cada vuelo del periodo (Libro de Vuelo). `units` lo arma
 // /api/reportes/uas y `flightsData` (vuelos + ciclos + mantenimiento + aeronave) /api/reportes/vuelos. Sin datos sale una
 // hoja de resumen y una de vuelo en blanco.
+const LOGBOOK_TITLE = 'BITÁCORA DE VUELO AERONAVE';
 export async function generateAircraftLogbookPdf({ units, flights, extra = {}, org }, { orgName, logoUrl, format, periodLabel }) {
   const { jsPDF } = await import('jspdf');
   const logo = (await resolveLogo(logoUrl)) || (await fetchBitaflyLogo());
@@ -273,10 +274,10 @@ export async function generateAircraftLogbookPdf({ units, flights, extra = {}, o
 
   list.forEach((u) => {
     nextPage();
-    drawUasSheet(doc, { logo, nit, format, palette }, u);
+    drawUasSheet(doc, { logo, nit, format, palette, title: LOGBOOK_TITLE }, u);
     const acId = u.aircraft?.id;
     const own = flightsOf(acId);
-    const ctx = { logo, nit, fmt: format, palette, periodLabel, extra: { ...extra, aircraft: u.aircraft?.id ? u.aircraft : extra.aircraft }, empty: !own.length };
+    const ctx = { logo, nit, fmt: format, palette, periodLabel, title: LOGBOOK_TITLE, extra: { ...extra, aircraft: u.aircraft?.id ? u.aircraft : extra.aircraft }, empty: !own.length };
     // Sin vuelos en el periodo solo se deja el resumen de la aeronave; sin aeronaves, una hoja de vuelo en blanco.
     if (!own.length && !acId) {
       doc.addPage();
@@ -355,8 +356,8 @@ export async function generatePilotSummaryPdf(pilots, { orgName, logoUrl, period
 }
 
 // Una hoja del Libro de UAS (una aeronave con sus totales acumulados). Compartida por el Libro de UAS y el formato unificado.
-function drawUasSheet(doc, { logo, nit, format, palette }, u) {
-  const kit = createFormKit(doc, { logo, nit, title: 'LIBRO DE UAS', format, palette });
+function drawUasSheet(doc, { logo, nit, format, palette, title = 'LIBRO DE UAS' }, u) {
+  const kit = createFormKit(doc, { logo, nit, title, format, palette });
   kit.header();
   const ac = u.aircraft || {};
   const model = ac.model || {};

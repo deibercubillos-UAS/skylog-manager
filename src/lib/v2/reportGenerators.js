@@ -189,6 +189,52 @@ function createFormKit(doc, { logo, nit, title, format, palette, width }) {
 const hoursLabel = (h, digits = 1) => (h != null && h !== '' ? `${Number(h).toFixed(digits)} h` : '');
 const statusLabel = (st) => (st === 'disponible' || st === 'operativa' ? 'Activa' : st ? 'Inactiva' : '');
 
+// Una hoja del Libro de Vuelo (un vuelo, o en blanco si `f` viene vacío). Compartida por el Libro de Vuelo y el formato unificado.
+function drawFlightSheet(doc, { logo, nit, fmt, palette, periodLabel, extra, empty }, f) {
+  const kit = createFormKit(doc, { logo, nit, title: 'LIBRO DE VUELO', format: fmt, palette });
+  kit.header();
+
+  // Sin vuelos pero con una aeronave elegida: el formato sale con los datos de esa aeronave.
+  const ac = f.aircraft || extra.aircraft || {};
+  const acId = f.aircraft_id || extra.aircraft?.id;
+  const model = ac.model || {};
+  const pilot = f.pilot || {};
+  const tk = f.takeoff_at ? new Date(f.takeoff_at) : null;
+  const ld = f.landing_at ? new Date(f.landing_at) : null;
+  const hm = (d) => (d ? d.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'America/Bogota' }) : '');
+  const cycles = (extra.cycles || []).filter((c) => c.aircraft_id === acId && (!tk || new Date(c.takeoff_at) <= tk)).length;
+  const events = (extra.maintenance || []).filter((e) => e.aircraft_id === acId && (!tk || new Date(e.performed_at) <= tk));
+  const major = events.find((e) => e.type !== 'menor');
+  const minor = events.find((e) => e.type === 'menor');
+  const hourOfDay = tk ? Number(tk.toLocaleString('en-US', { hour: 'numeric', hour12: false, timeZone: 'America/Bogota' })) % 24 : null;
+  const schedule = hourOfDay == null ? '' : hourOfDay >= 6 && hourOfDay < 18 ? 'Diurno' : 'Nocturno';
+  const dur = empty ? '0 h' : hoursLabel(f.total_time, 2);
+
+  kit.section('AERONAVE');
+  kit.row([{ w: 55, label: 'Marca' }, { w: 55, label: 'Modelo' }, { w: 55, label: 'Fabricante' }, { w: 56, label: 'Número de serie' }, { w: 56, label: 'RUAS' }], [model.brand, model.model, model.brand, ac.serial_number, ac.ruas_number]);
+  kit.row(
+    [{ w: 55, label: 'Ciclos/Aterrizajes' }, { w: 55, label: 'Horas de inicio del UA' }, { w: 55, label: 'Estado actual de la aeronave' }, { w: 56, label: 'Tiempo total del UA' }, { w: 56, label: 'Horas TT motores' }],
+    [empty && !acId ? 0 : cycles, '', statusLabel(ac.operational_status), hoursLabel(ac.total_hours) || (empty ? '0 h' : ''), empty ? '0 h' : '']
+  );
+
+  kit.section('OPERACIÓN');
+  kit.row([{ w: 92, label: 'Lugar de la operación' }, { w: 92, label: 'Tipo de operación' }, { w: 93, label: 'Tipo de condición visual' }], [f.location, f.mission_type, f.visual_condition]);
+  kit.row([{ w: 69, label: 'Horario' }, { w: 69, label: 'Hora de despegue / inicio op' }, { w: 69, label: 'Hora de aterrizaje / fin op' }, { w: 70, label: 'Tiempo total de la operación' }], [schedule, hm(tk), hm(ld), dur]);
+
+  kit.section('PILOTO UAS');
+  kit.row([{ w: 110, label: 'Nombre' }, { w: 60, label: 'Tipo de documento' }, { w: 60, label: 'Número de documento' }, { w: 47, label: 'CIPU' }], [pilot.full_name, pilot.document_type, pilot.document_number, pilot.license_number]);
+
+  kit.section('MANTENIMIENTO MAYOR');
+  kit.row([{ w: 69, label: 'Fecha del último mantenimiento' }, { w: 69, label: 'Nombre del proveedor de mantenimiento' }, { w: 69, label: 'Horas TT del UA' }, { w: 70, label: 'Fecha del próximo mantenimiento' }], [major ? fmtDate(major.performed_at) : '', major?.performer?.full_name, major?.performed_at_aircraft_hours != null ? `${major.performed_at_aircraft_hours} h` : '', '']);
+
+  kit.section('MANTENIMIENTO MENOR REALIZADO');
+  kit.row([{ w: 69, label: 'Fecha del último mantenimiento' }, { w: 138, label: 'Nombre Piloto UAS' }, { w: 70, label: 'CIPU' }], [minor ? fmtDate(minor.performed_at) : '', minor?.performer?.full_name, minor?.performer?.license_number]);
+
+  kit.section('OBSERVACIONES');
+  kit.box(f.notes);
+  kit.footnote(`${periodLabel ? `Periodo: ${periodLabel} · ` : ''}Generado el ${new Date().toLocaleString('es-CO')} · Creado con BITAFLY`);
+}
+
 // Libro de Vuelo: un formato por vuelo (una hoja). Sin vuelos sale en blanco con los totales en 0 (con los datos de
 // la aeronave si `extra.aircraft` viene).
 export async function generateFlightLogPdf(flights, { orgName, logoUrl, periodLabel, format, extra = {} }) {
@@ -201,53 +247,49 @@ export async function generateFlightLogPdf(flights, { orgName, logoUrl, periodLa
   const list = empty ? [{}] : flights;
   const palette = formPalette(await dominantLogoColor(logo));
 
+  const ctx = { logo, nit, fmt, palette, periodLabel, extra, empty };
   list.slice().reverse().forEach((f, idx) => {
     if (idx > 0) doc.addPage();
-    const kit = createFormKit(doc, { logo, nit, title: 'LIBRO DE VUELO', format: fmt, palette });
-    kit.header();
-
-    // Sin vuelos pero con una aeronave elegida: el formato sale con los datos de esa aeronave.
-    const ac = f.aircraft || extra.aircraft || {};
-    const acId = f.aircraft_id || extra.aircraft?.id;
-    const model = ac.model || {};
-    const pilot = f.pilot || {};
-    const tk = f.takeoff_at ? new Date(f.takeoff_at) : null;
-    const ld = f.landing_at ? new Date(f.landing_at) : null;
-    const hm = (d) => (d ? d.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'America/Bogota' }) : '');
-    const cycles = (extra.cycles || []).filter((c) => c.aircraft_id === acId && (!tk || new Date(c.takeoff_at) <= tk)).length;
-    const events = (extra.maintenance || []).filter((e) => e.aircraft_id === acId && (!tk || new Date(e.performed_at) <= tk));
-    const major = events.find((e) => e.type !== 'menor');
-    const minor = events.find((e) => e.type === 'menor');
-    const hourOfDay = tk ? Number(tk.toLocaleString('en-US', { hour: 'numeric', hour12: false, timeZone: 'America/Bogota' })) % 24 : null;
-    const schedule = hourOfDay == null ? '' : hourOfDay >= 6 && hourOfDay < 18 ? 'Diurno' : 'Nocturno';
-    const dur = empty ? '0 h' : hoursLabel(f.total_time, 2);
-
-    kit.section('AERONAVE');
-    kit.row([{ w: 55, label: 'Marca' }, { w: 55, label: 'Modelo' }, { w: 55, label: 'Fabricante' }, { w: 56, label: 'Número de serie' }, { w: 56, label: 'RUAS' }], [model.brand, model.model, model.brand, ac.serial_number, ac.ruas_number]);
-    kit.row(
-      [{ w: 55, label: 'Ciclos/Aterrizajes' }, { w: 55, label: 'Horas de inicio del UA' }, { w: 55, label: 'Estado actual de la aeronave' }, { w: 56, label: 'Tiempo total del UA' }, { w: 56, label: 'Horas TT motores' }],
-      [empty && !acId ? 0 : cycles, '', statusLabel(ac.operational_status), hoursLabel(ac.total_hours) || (empty ? '0 h' : ''), empty ? '0 h' : '']
-    );
-
-    kit.section('OPERACIÓN');
-    kit.row([{ w: 92, label: 'Lugar de la operación' }, { w: 92, label: 'Tipo de operación' }, { w: 93, label: 'Tipo de condición visual' }], [f.location, f.mission_type, f.visual_condition]);
-    kit.row([{ w: 69, label: 'Horario' }, { w: 69, label: 'Hora de despegue / inicio op' }, { w: 69, label: 'Hora de aterrizaje / fin op' }, { w: 70, label: 'Tiempo total de la operación' }], [schedule, hm(tk), hm(ld), dur]);
-
-    kit.section('PILOTO UAS');
-    kit.row([{ w: 110, label: 'Nombre' }, { w: 60, label: 'Tipo de documento' }, { w: 60, label: 'Número de documento' }, { w: 47, label: 'CIPU' }], [pilot.full_name, pilot.document_type, pilot.document_number, pilot.license_number]);
-
-    kit.section('MANTENIMIENTO MAYOR');
-    kit.row([{ w: 69, label: 'Fecha del último mantenimiento' }, { w: 69, label: 'Nombre del proveedor de mantenimiento' }, { w: 69, label: 'Horas TT del UA' }, { w: 70, label: 'Fecha del próximo mantenimiento' }], [major ? fmtDate(major.performed_at) : '', major?.performer?.full_name, major?.performed_at_aircraft_hours != null ? `${major.performed_at_aircraft_hours} h` : '', '']);
-
-    kit.section('MANTENIMIENTO MENOR REALIZADO');
-    kit.row([{ w: 69, label: 'Fecha del último mantenimiento' }, { w: 138, label: 'Nombre Piloto UAS' }, { w: 70, label: 'CIPU' }], [minor ? fmtDate(minor.performed_at) : '', minor?.performer?.full_name, minor?.performer?.license_number]);
-
-    kit.section('OBSERVACIONES');
-    kit.box(f.notes);
-    kit.footnote(`${periodLabel ? `Periodo: ${periodLabel} · ` : ''}Generado el ${new Date().toLocaleString('es-CO')} · Creado con BITAFLY`);
+    drawFlightSheet(doc, ctx, f);
   });
 
   doc.save(`libro-de-vuelo-${slugify(orgName)}.pdf`);
+}
+
+// Libro de la Aeronave (formato unificado): por cada aeronave, primero su hoja de resumen (Libro de UAS: datos, totales
+// acumulados y mantenimiento) y después una hoja por cada vuelo del periodo (Libro de Vuelo). `units` lo arma
+// /api/reportes/uas y `flightsData` (vuelos + ciclos + mantenimiento + aeronave) /api/reportes/vuelos. Sin datos sale una
+// hoja de resumen y una de vuelo en blanco.
+export async function generateAircraftLogbookPdf({ units, flights, extra = {}, org }, { orgName, logoUrl, format, periodLabel }) {
+  const { jsPDF } = await import('jspdf');
+  const logo = (await resolveLogo(logoUrl)) || (await fetchBitaflyLogo());
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const nit = (org || extra.org)?.nit ? `NIT: ${(org || extra.org).nit}` : '';
+  const palette = formPalette(await dominantLogoColor(logo));
+  const list = units && units.length ? units : [{ aircraft: {}, flights: {}, major: null, minor: null }];
+  const flightsOf = (acId) => (flights || []).filter((f) => !acId || f.aircraft_id === acId);
+  let first = true;
+  const nextPage = () => { if (!first) doc.addPage(); first = false; };
+
+  list.forEach((u) => {
+    nextPage();
+    drawUasSheet(doc, { logo, nit, format, palette }, u);
+    const acId = u.aircraft?.id;
+    const own = flightsOf(acId);
+    const ctx = { logo, nit, fmt: format, palette, periodLabel, extra: { ...extra, aircraft: u.aircraft?.id ? u.aircraft : extra.aircraft }, empty: !own.length };
+    // Sin vuelos en el periodo solo se deja el resumen de la aeronave; sin aeronaves, una hoja de vuelo en blanco.
+    if (!own.length && !acId) {
+      doc.addPage();
+      drawFlightSheet(doc, ctx, {});
+      return;
+    }
+    own.slice().reverse().forEach((f) => {
+      doc.addPage();
+      drawFlightSheet(doc, ctx, f);
+    });
+  });
+
+  doc.save(`libro-de-la-aeronave-${slugify(orgName)}.pdf`);
 }
 
 // Bitácora de Vuelo del Piloto UAS (resumen): una hoja por piloto con sus horas totales, por aeronave y por línea de vista.
@@ -312,6 +354,42 @@ export async function generatePilotSummaryPdf(pilots, { orgName, logoUrl, period
   doc.save(`bitacora-de-vuelo-piloto-${slugify(orgName)}.pdf`);
 }
 
+// Una hoja del Libro de UAS (una aeronave con sus totales acumulados). Compartida por el Libro de UAS y el formato unificado.
+function drawUasSheet(doc, { logo, nit, format, palette }, u) {
+  const kit = createFormKit(doc, { logo, nit, title: 'LIBRO DE UAS', format, palette });
+  kit.header();
+  const ac = u.aircraft || {};
+  const model = ac.model || {};
+  const fl = u.flights || {};
+
+  kit.section('AERONAVE');
+  kit.row([{ w: 55, label: 'Marca' }, { w: 55, label: 'Modelo' }, { w: 55, label: 'Fabricante' }, { w: 56, label: 'Número de serie' }, { w: 56, label: 'RUAS' }], [model.brand, model.model, model.brand, ac.serial_number, ac.ruas_number]);
+  kit.row(
+    [{ w: 69, label: 'Estado actual de la aeronave' }, { w: 69, label: 'Horas de inicio del UA' }, { w: 69, label: 'Tiempo total del UA' }, { w: 70, label: 'Horas TT motores' }],
+    [statusLabel(ac.operational_status), '', hoursLabel(ac.total_hours) || '0 h', '']
+  );
+
+  kit.section('TOTALES DE OPERACIÓN');
+  kit.row(
+    [{ w: 69, label: 'Vuelos registrados' }, { w: 69, label: 'Ciclos/Aterrizajes' }, { w: 69, label: 'Horas de vuelo registradas' }, { w: 70, label: 'Último vuelo' }],
+    [fl.count || 0, fl.count || 0, hoursLabel(fl.hours, 2) || '0 h', fl.last ? fmtDate(fl.last) : '']
+  );
+  kit.row([{ w: 92, label: 'Primer vuelo registrado' }, { w: 92, label: 'Último piloto' }, { w: 93, label: 'Última condición visual' }], [fl.first ? fmtDate(fl.first) : '', fl.lastPilot, fl.lastCondition]);
+
+  kit.section('MANTENIMIENTO MAYOR');
+  kit.row(
+    [{ w: 69, label: 'Fecha del último mantenimiento' }, { w: 69, label: 'Nombre del proveedor de mantenimiento' }, { w: 69, label: 'Horas TT del UA' }, { w: 70, label: 'Fecha del próximo mantenimiento' }],
+    [u.major ? fmtDate(u.major.performed_at) : '', u.major?.performer?.full_name, u.major?.performed_at_aircraft_hours != null ? `${u.major.performed_at_aircraft_hours} h` : '', '']
+  );
+
+  kit.section('MANTENIMIENTO MENOR REALIZADO');
+  kit.row([{ w: 69, label: 'Fecha del último mantenimiento' }, { w: 138, label: 'Nombre Piloto UAS' }, { w: 70, label: 'CIPU' }], [u.minor ? fmtDate(u.minor.performed_at) : '', u.minor?.performer?.full_name, u.minor?.performer?.license_number]);
+
+  kit.section('OBSERVACIONES');
+  kit.box('');
+  kit.footnote(`Totales acumulados a la fecha · Generado el ${new Date().toLocaleString('es-CO')} · Creado con BITAFLY`);
+}
+
 // Libro de UAS: una hoja por aeronave con los totales acumulados (vuelos, horas, ciclos) y el estado de mantenimiento.
 // `units` = [{ aircraft, flights: { count, hours, first, last }, major, minor }] — lo arma /api/reportes/uas.
 export async function generateUasBookPdf(units, { orgName, logoUrl, format, org }) {
@@ -322,40 +400,10 @@ export async function generateUasBookPdf(units, { orgName, logoUrl, format, org 
   const list = units && units.length ? units : [{ aircraft: {}, flights: {}, major: null, minor: null }];
 
   const palette = formPalette(await dominantLogoColor(logo));
+  const ctx = { logo, nit, format, palette };
   list.forEach((u, idx) => {
     if (idx > 0) doc.addPage();
-    const kit = createFormKit(doc, { logo, nit, title: 'LIBRO DE UAS', format, palette });
-    kit.header();
-    const ac = u.aircraft || {};
-    const model = ac.model || {};
-    const fl = u.flights || {};
-
-    kit.section('AERONAVE');
-    kit.row([{ w: 55, label: 'Marca' }, { w: 55, label: 'Modelo' }, { w: 55, label: 'Fabricante' }, { w: 56, label: 'Número de serie' }, { w: 56, label: 'RUAS' }], [model.brand, model.model, model.brand, ac.serial_number, ac.ruas_number]);
-    kit.row(
-      [{ w: 69, label: 'Estado actual de la aeronave' }, { w: 69, label: 'Horas de inicio del UA' }, { w: 69, label: 'Tiempo total del UA' }, { w: 70, label: 'Horas TT motores' }],
-      [statusLabel(ac.operational_status), '', hoursLabel(ac.total_hours) || '0 h', '']
-    );
-
-    kit.section('TOTALES DE OPERACIÓN');
-    kit.row(
-      [{ w: 69, label: 'Vuelos registrados' }, { w: 69, label: 'Ciclos/Aterrizajes' }, { w: 69, label: 'Horas de vuelo registradas' }, { w: 70, label: 'Último vuelo' }],
-      [fl.count || 0, fl.count || 0, hoursLabel(fl.hours, 2) || '0 h', fl.last ? fmtDate(fl.last) : '']
-    );
-    kit.row([{ w: 92, label: 'Primer vuelo registrado' }, { w: 92, label: 'Último piloto' }, { w: 93, label: 'Última condición visual' }], [fl.first ? fmtDate(fl.first) : '', fl.lastPilot, fl.lastCondition]);
-
-    kit.section('MANTENIMIENTO MAYOR');
-    kit.row(
-      [{ w: 69, label: 'Fecha del último mantenimiento' }, { w: 69, label: 'Nombre del proveedor de mantenimiento' }, { w: 69, label: 'Horas TT del UA' }, { w: 70, label: 'Fecha del próximo mantenimiento' }],
-      [u.major ? fmtDate(u.major.performed_at) : '', u.major?.performer?.full_name, u.major?.performed_at_aircraft_hours != null ? `${u.major.performed_at_aircraft_hours} h` : '', '']
-    );
-
-    kit.section('MANTENIMIENTO MENOR REALIZADO');
-    kit.row([{ w: 69, label: 'Fecha del último mantenimiento' }, { w: 138, label: 'Nombre Piloto UAS' }, { w: 70, label: 'CIPU' }], [u.minor ? fmtDate(u.minor.performed_at) : '', u.minor?.performer?.full_name, u.minor?.performer?.license_number]);
-
-    kit.section('OBSERVACIONES');
-    kit.box('');
-    kit.footnote(`Totales acumulados a la fecha · Generado el ${new Date().toLocaleString('es-CO')} · Creado con BITAFLY`);
+    drawUasSheet(doc, ctx, u);
   });
 
   doc.save(`libro-de-uas-${slugify(orgName)}.pdf`);

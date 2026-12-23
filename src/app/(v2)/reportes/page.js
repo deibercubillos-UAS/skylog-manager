@@ -17,8 +17,7 @@ import { Button } from '@skylog/ui';
 import { TRAINING_TYPES, TRAINING_TYPE_LABELS } from '@/lib/v2/training';
 import { resolveReportFormat } from '@skylog/domain';
 import {
-  generateUasBookPdf, generatePilotSummaryPdf,
-  generateFlightLogPdf,
+  generateAircraftLogbookPdf, generatePilotSummaryPdf,
   generateMaintenanceBookPdf,
   generateBatteryReportPdf,
   generateCrewReportPdf,
@@ -35,8 +34,7 @@ import { fetchDutyContext, pickOrganizationId } from '@/lib/v2/dutyContextClient
 
 const REPORT_DEFS = [
   { key: 'bitacora_piloto', title: 'Bitácora de Vuelo del Piloto UAS', description: 'Resumen por piloto: horas totales, por aeronave y por tipo de visión (VLOS, EVLOS, BVLOS).', icon: 'assignment_ind', tile: 'bg-cyan-500 text-white', wash: 'from-cyan-50 to-white', needsPeriod: true, needsPilot: true },
-  { key: 'vuelos', title: 'Bitácora de Vuelo por Aeronave', description: 'Formato de Libro de Vuelo, una hoja por cada vuelo de la aeronave elegida (vacío = toda la flota).', icon: 'flight', tile: 'bg-primary text-white', wash: 'from-primary-50 to-white', needsPeriod: true, needsAircraft: true },
-  { key: 'uas', title: 'Libro de UAS', description: 'Totales acumulados de cada aeronave: vuelos, horas, ciclos y mantenimiento. Una hoja por drone.', icon: 'menu_book', tile: 'bg-blue-500 text-white', wash: 'from-blue-50 to-white', needsAircraft: true },
+  { key: 'vuelos', title: 'Bitácora de Vuelo por Aeronave', description: 'Por cada aeronave: su hoja de resumen (datos, totales acumulados y mantenimiento) y una hoja por cada vuelo del periodo (vacío = toda la flota).', icon: 'flight', tile: 'bg-primary text-white', wash: 'from-primary-50 to-white', needsPeriod: true, needsAircraft: true },
   { key: 'mantenimiento', title: 'Libro de Mantenimiento', description: 'Una hoja por registro de cada aeronave: información de falla y solución.', icon: 'build', tile: 'bg-amber-500 text-white', wash: 'from-amber-50 to-white', needsPeriod: true, needsAircraft: true },
   { key: 'baterias', title: 'Control de Baterías', description: 'Una hoja por batería: ciclos, condición y registro de uso.', icon: 'battery_full', tile: 'bg-emerald-500 text-white', wash: 'from-emerald-50 to-white', needsBattery: true },
   { key: 'tripulacion', title: 'Expediente de Tripulación', description: 'Roster con licencia y vigencia médica.', icon: 'groups', tile: 'bg-violet-500 text-white', wash: 'from-violet-50 to-white' },
@@ -189,17 +187,14 @@ export default function ReportesPage() {
         await generatePilotSummaryPdf(data.pilots, { orgName, logoUrl, format: fmt, periodLabel, org: data.org });
       } else if (def.key === 'vuelos') {
         const qs = new URLSearchParams({ organizationId, from, to, ...(aircraftId && { aircraftId }) });
-        const res = await fetch(`/api/reportes/vuelos?${qs}`);
+        const unitsQs = new URLSearchParams({ organizationId, ...(aircraftId && { aircraftId }) });
+        const [res, uRes] = await Promise.all([fetch(`/api/reportes/vuelos?${qs}`), fetch(`/api/reportes/uas?${unitsQs}`)]);
         const data = await res.json();
+        const uData = await uRes.json();
         if (!res.ok) throw new Error(data.error || 'Error consultando los vuelos');
-        // Aunque no haya vuelos en el periodo, el formato se descarga igual (sale en ceros).
-        await generateFlightLogPdf(data.flights, { orgName, logoUrl, periodLabel, format: fmt, extra: data });
-      } else if (def.key === 'uas') {
-        const qs = new URLSearchParams({ organizationId, ...(aircraftId && { aircraftId }) });
-        const res = await fetch(`/api/reportes/uas?${qs}`);
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Error consultando aeronaves');
-        await generateUasBookPdf(data.units, { orgName, logoUrl, format: fmt, org: data.org });
+        if (!uRes.ok) throw new Error(uData.error || 'Error consultando aeronaves');
+        // Aunque no haya vuelos en el periodo, el formato se descarga igual (resumen de la aeronave y totales en cero).
+        await generateAircraftLogbookPdf({ units: uData.units, flights: data.flights, extra: data, org: uData.org }, { orgName, logoUrl, periodLabel, format: fmt });
       } else if (def.key === 'mantenimiento') {
         const qs = new URLSearchParams({ organizationId, from, to, ...(aircraftId && { aircraftId }) });
         const res = await fetch(`/api/reportes/mantenimiento?${qs}`);
@@ -278,8 +273,7 @@ export default function ReportesPage() {
       const base = { orgName, logoUrl, format: fmt, periodLabel: 'En blanco (para diligenciar a mano)' };
       switch (def.key) {
         case 'bitacora_piloto': await generatePilotSummaryPdf([], base); break;
-        case 'vuelos': await generateFlightLogPdf([], { ...base, extra: {} }); break;
-        case 'uas': await generateUasBookPdf([], base); break;
+        case 'vuelos': await generateAircraftLogbookPdf({ units: [], flights: [], extra: {}, org: null }, base); break;
         case 'mantenimiento': await generateMaintenanceBookPdf({ aircraft: [], events: [], unexpected: [] }, base); break;
         case 'baterias': await generateBatteryReportPdf({ batteries: [] }, base); break;
         case 'tripulacion': await generateCrewReportPdf([], base); break;

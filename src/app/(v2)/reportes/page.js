@@ -176,6 +176,7 @@ export default function ReportesPage() {
     try {
       const orgName = currentOrg?.name;
       const logoUrl = currentOrg?.logoUrl;
+      const orgNit = { nit: currentOrg?.nit || null };
       const periodLabel = `${from} a ${to}`;
       const fmt = { code: fmtDraft.code, version: fmtDraft.version };
 
@@ -210,12 +211,12 @@ export default function ReportesPage() {
         const res = await fetch(`/api/reportes/tripulacion?organizationId=${organizationId}`);
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Error consultando la tripulación');
-        await generateCrewReportPdf(data.members, { orgName, logoUrl, format: fmt });
+        await generateCrewReportPdf(data.members, { orgName, org: orgNit, logoUrl, format: fmt });
       } else if (def.key === 'capacitacion') {
         const res = await fetch(`/api/capacitacion/compliance?organizationId=${organizationId}&type=${trainingType}`);
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Error consultando capacitación');
-        await generateTrainingReportPdf(data, { orgName, logoUrl, format: fmt, typeLabel: TRAINING_TYPE_LABELS[trainingType] });
+        await generateTrainingReportPdf(data, { orgName, org: orgNit, logoUrl, format: fmt, typeLabel: TRAINING_TYPE_LABELS[trainingType] });
       } else if (def.key === 'proveedores_lista') {
         const res = await fetch(`/api/reportes/proveedores-inscritos?${new URLSearchParams({ organizationId, ...(supplierId && { supplierId }) })}`);
         const data = await res.json();
@@ -231,13 +232,13 @@ export default function ReportesPage() {
         const res = await fetch(`/api/reportes/duty?${qs}`);
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Error consultando tiempos de servicio');
-        await generateDutyReportPdf(data.periods, { orgName, logoUrl, format: fmt, periodLabel });
+        await generateDutyReportPdf(data.periods, { orgName, org: orgNit, logoUrl, format: fmt, periodLabel });
       } else if (def.key === 'programacion') {
         const qs = new URLSearchParams({ organizationId, from, to });
         const res = await fetch(`/api/reportes/programacion?${qs}`);
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Error consultando programación');
-        await generateMissionsReportPdf(data.missions, { orgName, logoUrl, format: fmt, periodLabel });
+        await generateMissionsReportPdf(data.missions, { orgName, org: orgNit, logoUrl, format: fmt, periodLabel });
       } else if (def.key === 'prevuelo') {
         const res = await fetch(`/api/reportes/prevuelo?${new URLSearchParams({ organizationId, ...(checklistId && { checklistId }) })}`);
         const data = await res.json();
@@ -252,7 +253,7 @@ export default function ReportesPage() {
         const res = await fetch(`/api/reportes/eta?organizationId=${organizationId}`);
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Error consultando ETA');
-        await generateEtaReportPdf(data.items, { orgName, logoUrl, format: fmt });
+        await generateEtaReportPdf(data.items, { orgName, org: orgNit, logoUrl, format: fmt });
       }
     } catch (e) {
       setReportError(e.message);
@@ -270,7 +271,7 @@ export default function ReportesPage() {
       const orgName = currentOrg?.name;
       const logoUrl = currentOrg?.logoUrl;
       const fmt = { code: fmtDraft.code, version: fmtDraft.version };
-      const base = { orgName, logoUrl, format: fmt, periodLabel: 'En blanco (para diligenciar a mano)' };
+      const base = { orgName, logoUrl, format: fmt, periodLabel: 'En blanco (para diligenciar a mano)', org: { nit: currentOrg?.nit || null } };
       switch (def.key) {
         case 'bitacora_piloto': await generatePilotSummaryPdf([], base); break;
         case 'vuelos': await generateAircraftLogbookPdf({ units: [], flights: [], extra: {}, org: null }, base); break;

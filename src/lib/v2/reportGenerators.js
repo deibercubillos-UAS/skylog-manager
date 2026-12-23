@@ -11,12 +11,20 @@ import { HEAD_STYLES, resolveLogo, fetchBitaflyLogo, addLogo, drawReportHeader, 
 
 const TABLE_STYLES = { fontSize: 7, cellPadding: 1.3, lineColor: [220, 220, 220], lineWidth: 0.1 };
 
-async function baseDoc({ orgName, logoUrl, title, subtitle, format }) {
+// Encabezado y primera línea de los formatos de tabla (Capacitación, Tiempos de Servicio, Programación, ETA, Tripulación,
+// Indicadores): el mismo encabezado de ancho completo de los formatos por casillas (logo y NIT | título | código, versión y
+// fecha), con el subtítulo en una franja debajo. Así todos los formatos tienen la misma presentación.
+async function baseDoc({ orgName, logoUrl, title, subtitle, format, org }) {
   const { jsPDF } = await import('jspdf');
   const logo = (await resolveLogo(logoUrl)) || (await fetchBitaflyLogo());
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
-  const startY = drawReportHeader(doc, { logo, orgName, title, subtitle, format });
-  return { doc, startY };
+  const palette = formPalette(await dominantLogoColor(logo));
+  const kit = createFormKit(doc, { logo, nit: org?.nit ? `NIT: ${org.nit}` : '', title: String(title).toUpperCase(), format, palette });
+  kit.header();
+  if (subtitle) kit.section(subtitle);
+  // Cabecera de las tablas con la misma paleta de los formatos por casillas (fondo suave, texto del color de la marca).
+  Object.assign(HEAD_STYLES, { fillColor: palette.tint, textColor: palette.accent, fontStyle: 'bold', lineColor: palette.line, lineWidth: 0.2 });
+  return { doc, startY: kit.y + 5 };
 }
 
 function fmtDate(d) {
@@ -739,7 +747,7 @@ export async function generateBatteryReportPdf({ batteries, org }, { orgName, lo
     if (idx > 0) doc.addPage();
     const kit = createFormKit(doc, { logo, nit, title: 'CONTROL DE BATERÍAS', format, palette });
     kit.header();
-    kit.row([{ w: 40, label: 'BATERÍA' }, { w: 60, label: 'MARCA' }, { w: 70, label: 'MODELO' }, { w: 107, label: 'NÚMERO DE SERIE' }], [b.serial_number ? idx + 1 : '', b.brand, b.model, b.serial_number]);
+    kit.row([{ w: 45, label: 'BATERÍA' }, { w: 40, label: 'MARCA' }, { w: 85, label: 'MODELO' }, { w: 107, label: 'NÚMERO DE SERIE' }], [b.serial_number ? idx + 1 : '', b.brand, b.model, b.serial_number]);
     const cols = [{ w: 45, label: 'Fecha' }, { w: 40, label: 'Ciclos' }, { w: 40, label: 'Carga' }, { w: 45, label: 'Condición' }, { w: 60, label: 'Piloto UAS' }, { w: 47, label: 'CIPU' }];
     kit.row(cols, b.serial_number ? [today, b.cycles ?? '', '', b.health_status, '', ''] : []);
     for (let i = 0; i < 6; i += 1) kit.valueRow(cols.map((c) => c.w), []);
@@ -754,8 +762,8 @@ export async function generateBatteryReportPdf({ batteries, org }, { orgName, lo
 // Expediente de Tripulación: una fila por persona con sus datos, la vigencia del certificado médico y las horas de vuelo
 // acumuladas (total y por línea de vista: VLOS, EVLOS y BVLOS; «Sin dato» = vuelos sin línea de vista registrada).
 // Las horas salen de los vuelos registrados; no se fabrican.
-export async function generateCrewReportPdf(members, { orgName, logoUrl, format }) {
-  const { doc, startY } = await baseDoc({ orgName, logoUrl, format, title: 'Expediente de Tripulación', subtitle: 'Horas de vuelo acumuladas a la fecha de descarga' });
+export async function generateCrewReportPdf(members, { orgName, logoUrl, format, org }) {
+  const { doc, startY } = await baseDoc({ orgName, logoUrl, format, org, title: 'Expediente de Tripulación', subtitle: 'Horas de vuelo acumuladas a la fecha de descarga' });
   const hrs = (v) => Number(v || 0).toFixed(1);
   const list = members || [];
   const sum = (k) => list.reduce((acc, m) => acc + Number(m.hours?.[k] || 0), 0);
@@ -788,8 +796,8 @@ export async function generateCrewReportPdf(members, { orgName, logoUrl, format 
   doc.save(`tripulacion-${slugify(orgName)}.pdf`);
 }
 
-export async function generateTrainingReportPdf({ evaluations, roster }, { orgName, logoUrl, typeLabel, format }) {
-  const { doc, startY } = await baseDoc({ orgName, logoUrl, format, title: 'Capacitación', subtitle: typeLabel });
+export async function generateTrainingReportPdf({ evaluations, roster }, { orgName, logoUrl, typeLabel, format, org }) {
+  const { doc, startY } = await baseDoc({ orgName, logoUrl, format, org, title: 'Capacitación', subtitle: typeLabel });
   autoTable(doc, {
     startY,
     head: [['EVALUACIÓN', 'FECHA LÍMITE', 'NOTA MÍNIMA', 'INTENTOS PERMITIDOS']],
@@ -821,8 +829,8 @@ export async function generateTrainingReportPdf({ evaluations, roster }, { orgNa
 
 // RAC 100 §100.540 — registro diario de tiempos de servicio/descanso/
 // disponibilidad/entrenamiento por piloto (obligación 100.535(10)-(11)).
-export async function generateDutyReportPdf(periods, { orgName, logoUrl, periodLabel, format }) {
-  const { doc, startY } = await baseDoc({ orgName, logoUrl, format, title: 'Tiempos de Servicio', subtitle: periodLabel });
+export async function generateDutyReportPdf(periods, { orgName, logoUrl, periodLabel, format, org }) {
+  const { doc, startY } = await baseDoc({ orgName, logoUrl, format, org, title: 'Tiempos de Servicio', subtitle: periodLabel });
   const TYPE_LABELS = { servicio: 'Servicio', descanso: 'Descanso', disponibilidad: 'Disponibilidad', entrenamiento: 'Entrenamiento' };
   autoTable(doc, {
     startY,
@@ -841,8 +849,8 @@ export async function generateDutyReportPdf(periods, { orgName, logoUrl, periodL
 
 // RAC 100 §100.535(24)-(25) — expediente por autorización + análisis de
 // riesgos (MAUT-5.0-12-055) asociado a cada una.
-export async function generateMissionsReportPdf(missions, { orgName, logoUrl, periodLabel, format }) {
-  const { doc, startY } = await baseDoc({ orgName, logoUrl, format, title: 'Programación y Autorizaciones', subtitle: periodLabel });
+export async function generateMissionsReportPdf(missions, { orgName, logoUrl, periodLabel, format, org }) {
+  const { doc, startY } = await baseDoc({ orgName, logoUrl, format, org, title: 'Programación y Autorizaciones', subtitle: periodLabel });
   autoTable(doc, {
     startY,
     head: [['MISIÓN', 'FECHA PROGRAMADA', 'PIC', 'AERONAVE', 'ZONA', 'LÍNEA DE VISTA', 'RADICADO', 'ESTADO AUTORIZACIÓN', 'ANÁLISIS DE RIESGOS']],
@@ -866,8 +874,8 @@ export async function generateMissionsReportPdf(missions, { orgName, logoUrl, pe
 }
 
 // RAC 100 Apéndice 1 §2.1 — Equipo Tecnológico Asociado, con número RETA.
-export async function generateEtaReportPdf(items, { orgName, logoUrl, format }) {
-  const { doc, startY } = await baseDoc({ orgName, logoUrl, format, title: 'Equipo Tecnológico Asociado (ETA)', subtitle: 'Instantánea (sin rango de fechas)' });
+export async function generateEtaReportPdf(items, { orgName, logoUrl, format, org }) {
+  const { doc, startY } = await baseDoc({ orgName, logoUrl, format, org, title: 'Equipo Tecnológico Asociado (ETA)', subtitle: 'Instantánea (sin rango de fechas)' });
   autoTable(doc, {
     startY,
     head: [['MARCA', 'MODELO', 'N.º RETA', 'DESCRIPCIÓN FUNCIONAL']],

@@ -751,24 +751,40 @@ export async function generateBatteryReportPdf({ batteries, org }, { orgName, lo
   doc.save(`control-de-baterias-${slugify(orgName)}.pdf`);
 }
 
+// Expediente de Tripulación: una fila por persona con sus datos, la vigencia del certificado médico y las horas de vuelo
+// acumuladas (total y por línea de vista: VLOS, EVLOS y BVLOS; «Sin dato» = vuelos sin línea de vista registrada).
+// Las horas salen de los vuelos registrados; no se fabrican.
 export async function generateCrewReportPdf(members, { orgName, logoUrl, format }) {
-  const { doc, startY } = await baseDoc({ orgName, logoUrl, format, title: 'Expediente de Tripulación', subtitle: 'Instantánea (sin rango de fechas)' });
+  const { doc, startY } = await baseDoc({ orgName, logoUrl, format, title: 'Expediente de Tripulación', subtitle: 'Horas de vuelo acumuladas a la fecha de descarga' });
+  const hrs = (v) => Number(v || 0).toFixed(1);
+  const list = members || [];
+  const sum = (k) => list.reduce((acc, m) => acc + Number(m.hours?.[k] || 0), 0);
+  const body = list.map((m) => [
+    m.full_name || '—',
+    m.document_number ? `${m.document_type || ''} ${m.document_number}`.trim() : '—',
+    m.email || '—',
+    m.medical_cert_expiry ? fmtDate(m.medical_cert_expiry) : '—',
+    String(m.hours?.flights ?? 0),
+    hrs(m.hours?.hours),
+    hrs(m.hours?.VLOS),
+    hrs(m.hours?.EVLOS),
+    hrs(m.hours?.BVLOS),
+    hrs(m.hours?.other),
+  ]);
+  if (list.length) body.push(['TOTAL TRIPULACIÓN', '', '', '', String(list.reduce((acc, m) => acc + Number(m.hours?.flights || 0), 0)), hrs(sum('hours')), hrs(sum('VLOS')), hrs(sum('EVLOS')), hrs(sum('BVLOS')), hrs(sum('other'))]);
   autoTable(doc, {
     startY,
-    head: [['NOMBRE', 'DOCUMENTO', 'ROL', 'LICENCIA', 'VENCIMIENTO CERT. MÉDICO', 'CORREO']],
-    body: (members || []).map((m) => [
-      m.full_name || '—',
-      m.document_number ? `${m.document_type || ''} ${m.document_number}`.trim() : '—',
-      m.role || '—',
-      m.license_number || '—',
-      m.medical_cert_expiry ? fmtDate(m.medical_cert_expiry) : '—',
-      m.email || '—',
-    ]),
+    head: [['NOMBRE', 'DOCUMENTO', 'CORREO', 'VENCE CERT. MÉDICO', 'VUELOS', 'HORAS TOTALES', 'HORAS VLOS', 'HORAS EVLOS', 'HORAS BVLOS', 'HORAS SIN DATO']],
+    body,
     styles: TABLE_STYLES,
     headStyles: HEAD_STYLES,
+    columnStyles: { 4: { halign: 'right' }, 5: { halign: 'right', fontStyle: 'bold' }, 6: { halign: 'right' }, 7: { halign: 'right' }, 8: { halign: 'right' }, 9: { halign: 'right' } },
+    didParseCell: (d) => {
+      if (list.length && d.section === 'body' && d.row.index === body.length - 1) d.cell.styles.fontStyle = 'bold';
+    },
     margin: { left: 10, right: 10 },
   });
-  drawFooterNote(doc, 'Instantánea (sin rango de fechas)');
+  drawFooterNote(doc, 'Horas acumuladas a la fecha de descarga');
   doc.save(`tripulacion-${slugify(orgName)}.pdf`);
 }
 

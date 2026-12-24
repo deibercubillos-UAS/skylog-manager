@@ -25,7 +25,6 @@ import {
   generateSupplierListPdf,
   generateSupplierAuditFormPdf,
   generateDutyReportPdf,
-  generateMissionsReportPdf,
   generateEtaReportPdf,
   generateManualAckPdf,
   generatePreflightChecklistPdf,
@@ -42,7 +41,6 @@ const REPORT_DEFS = [
   { key: 'proveedores_lista', title: 'Listado de Proveedores', description: 'Proveedores inscritos: una hoja por proveedor con sus datos, certificaciones y aprobación.', icon: 'contacts', tile: 'bg-sky-600 text-white', wash: 'from-sky-50 to-white', needsSupplier: true },
   { key: 'proveedores_auditoria', title: 'Formato de Auditoría al Proveedor', description: 'Formato imprimible por proveedor con el checklist que configuró la organización (documentos, herramientas, infraestructura…).', icon: 'fact_check', tile: 'bg-sky-700 text-white', wash: 'from-sky-50 to-white', needsSupplier: true },
   { key: 'duty', title: 'Tiempos de Servicio', description: 'Registro diario por piloto — §100.540.', icon: 'schedule', tile: 'bg-indigo-500 text-white', wash: 'from-indigo-50 to-white', needsPeriod: true },
-  { key: 'programacion', title: 'Programación y Autorizaciones', description: 'Expediente por autorización + análisis de riesgos.', icon: 'event_available', tile: 'bg-teal-500 text-white', wash: 'from-teal-50 to-white', needsPeriod: true },
   { key: 'prevuelo', title: 'Lista de chequeo pre-vuelo', description: 'Formato imprimible con los pasos de tus listas de la categoría Prevuelo, casillas Sí / No / N/A, datos del vuelo y firmas.', icon: 'checklist', tile: 'bg-lime-600 text-white', wash: 'from-lime-50 to-white', needsChecklist: true },
   { key: 'acuse_manuales', title: 'Acuse de recibo de manuales y documentación', description: 'Formato por persona con los manuales vigentes (versión y vigencia), constancia de recibo y firmas. Si ya confirmó la lectura en BitaFly, sale la fecha.', icon: 'draw', tile: 'bg-rose-500 text-white', wash: 'from-rose-50 to-white', needsMember: true },
   { key: 'eta', title: 'Equipo Tecnológico Asociado', description: 'Ficha con número RETA.', icon: 'dns', tile: 'bg-fuchsia-500 text-white', wash: 'from-fuchsia-50 to-white' },
@@ -233,12 +231,6 @@ export default function ReportesPage() {
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Error consultando tiempos de servicio');
         await generateDutyReportPdf(data.periods, { orgName, org: orgNit, logoUrl, format: fmt, periodLabel });
-      } else if (def.key === 'programacion') {
-        const qs = new URLSearchParams({ organizationId, from, to });
-        const res = await fetch(`/api/reportes/programacion?${qs}`);
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Error consultando programación');
-        await generateMissionsReportPdf(data.missions, { orgName, org: orgNit, logoUrl, format: fmt, periodLabel });
       } else if (def.key === 'prevuelo') {
         const res = await fetch(`/api/reportes/prevuelo?${new URLSearchParams({ organizationId, ...(checklistId && { checklistId }) })}`);
         const data = await res.json();
@@ -271,7 +263,7 @@ export default function ReportesPage() {
       const orgName = currentOrg?.name;
       const logoUrl = currentOrg?.logoUrl;
       const fmt = { code: fmtDraft.code, version: fmtDraft.version };
-      const base = { orgName, logoUrl, format: fmt, periodLabel: 'En blanco (para diligenciar a mano)', org: { nit: currentOrg?.nit || null } };
+      const base = { orgName, logoUrl, format: fmt, periodLabel: '', org: { nit: currentOrg?.nit || null } };
       switch (def.key) {
         case 'bitacora_piloto': await generatePilotSummaryPdf([], base); break;
         case 'vuelos': await generateAircraftLogbookPdf({ units: [], flights: [], extra: {}, org: null }, base); break;
@@ -282,7 +274,6 @@ export default function ReportesPage() {
         case 'proveedores_lista': await generateSupplierListPdf({ suppliers: [] }, base); break;
         case 'proveedores_auditoria': await generateSupplierAuditFormPdf({ suppliers: [], criteria: [] }, base); break;
         case 'duty': await generateDutyReportPdf([], base); break;
-        case 'programacion': await generateMissionsReportPdf([], base); break;
         case 'eta': await generateEtaReportPdf([], base); break;
         case 'prevuelo': await generatePreflightChecklistPdf({ checklists: [], org: null }, base); break;
         case 'acuse_manuales': await generateManualAckPdf({ manuals: [], person: null, org: null }, base); break;

@@ -11,6 +11,11 @@ import { HEAD_STYLES, resolveLogo, fetchBitaflyLogo, addLogo, drawReportHeader, 
 
 const TABLE_STYLES = { fontSize: 7, cellPadding: 1.3, lineColor: [220, 220, 220], lineWidth: 0.1 };
 
+// Cuadrícula vacía para diligenciar a mano cuando el formato se descarga en blanco: filas con borde y altura cómoda.
+const BLANK_GRID_ROWS = 14;
+const blankGrid = (cols) => Array.from({ length: BLANK_GRID_ROWS }, () => Array(cols).fill(''));
+const GRID_ROW_STYLES = { minCellHeight: 8, fillColor: [255, 255, 255], lineColor: [150, 165, 180], lineWidth: 0.2 };
+
 // Encabezado y primera línea de los formatos de tabla (Capacitación, Tiempos de Servicio, Programación, ETA, Tripulación,
 // Indicadores): el mismo encabezado de ancho completo de los formatos por casillas (logo y NIT | título | código, versión y
 // fecha), con el subtítulo en una franja debajo. Así todos los formatos tienen la misma presentación.
@@ -330,7 +335,7 @@ export async function generatePilotSummaryPdf(pilots, { orgName, logoUrl, period
     kit.section('RESUMEN DE HORAS VOLADAS');
     kit.row(
       [{ w: 69, label: 'Horas totales voladas' }, { w: 69, label: 'Vuelos realizados' }, { w: 139, label: 'Periodo' }],
-      [h2(p.hours), p.flights || 0, periodLabel || 'Todo el historial']
+      [h2(p.hours), p.flights || 0, p.person?.full_name || p.flights ? periodLabel || 'Todo el historial' : periodLabel || '']
     );
 
     kit.section('HORAS POR TIPO DE VISIÓN');
@@ -779,12 +784,16 @@ export async function generateCrewReportPdf(members, { orgName, logoUrl, format,
     hrs(m.hours?.BVLOS),
     hrs(m.hours?.other),
   ]);
+  const blank = !list.length;
+  if (blank) body.push(...blankGrid(10));
   if (list.length) body.push(['TOTAL TRIPULACIÓN', '', '', '', String(list.reduce((acc, m) => acc + Number(m.hours?.flights || 0), 0)), hrs(sum('hours')), hrs(sum('VLOS')), hrs(sum('EVLOS')), hrs(sum('BVLOS')), hrs(sum('other'))]);
   autoTable(doc, {
     startY,
     head: [['NOMBRE', 'DOCUMENTO', 'CORREO', 'VENCE CERT. MÉDICO', 'VUELOS', 'HORAS TOTALES', 'HORAS VLOS', 'HORAS EVLOS', 'HORAS BVLOS', 'HORAS SIN DATO']],
     body,
     styles: TABLE_STYLES,
+    bodyStyles: blank ? GRID_ROW_STYLES : {},
+    alternateRowStyles: blank ? GRID_ROW_STYLES : {},
     headStyles: HEAD_STYLES,
     columnStyles: { 4: { halign: 'right' }, 5: { halign: 'right', fontStyle: 'bold' }, 6: { halign: 'right' }, 7: { halign: 'right' }, 8: { halign: 'right' }, 9: { halign: 'right' } },
     didParseCell: (d) => {
@@ -801,8 +810,10 @@ export async function generateTrainingReportPdf({ evaluations, roster }, { orgNa
   autoTable(doc, {
     startY,
     head: [['EVALUACIÓN', 'FECHA LÍMITE', 'NOTA MÍNIMA', 'INTENTOS PERMITIDOS']],
-    body: (evaluations || []).map((e) => [e.title, fmtDate(e.due_date), `${e.passing_score}%`, e.max_attempts]),
+    body: (evaluations || []).length ? evaluations.map((e) => [e.title, fmtDate(e.due_date), `${e.passing_score}%`, e.max_attempts]) : blankGrid(4).slice(0, 5),
     styles: TABLE_STYLES,
+    bodyStyles: (evaluations || []).length ? {} : GRID_ROW_STYLES,
+    alternateRowStyles: (evaluations || []).length ? {} : GRID_ROW_STYLES,
     headStyles: HEAD_STYLES,
     margin: { left: 10, right: 10 },
   });
@@ -817,8 +828,10 @@ export async function generateTrainingReportPdf({ evaluations, roster }, { orgNa
   autoTable(doc, {
     startY: y,
     head: [['PERSONA', 'ESTADO ACTUAL']],
-    body: (roster || []).map((r) => [r.fullName, STATUS_LABELS[r.compliance?.status] || '—']),
+    body: (roster || []).length ? roster.map((r) => [r.fullName, STATUS_LABELS[r.compliance?.status] || '—']) : blankGrid(2),
     styles: TABLE_STYLES,
+    bodyStyles: (roster || []).length ? {} : GRID_ROW_STYLES,
+    alternateRowStyles: (roster || []).length ? {} : GRID_ROW_STYLES,
     headStyles: HEAD_STYLES,
     margin: { left: 10, right: 10 },
   });
@@ -835,42 +848,18 @@ export async function generateDutyReportPdf(periods, { orgName, logoUrl, periodL
   autoTable(doc, {
     startY,
     head: [['PERSONA', 'TIPO', 'INICIO', 'FIN', 'DURACIÓN (H)']],
-    body: (periods || []).map((p) => {
+    body: !(periods || []).length ? blankGrid(5) : periods.map((p) => {
       const hours = p.ended_at ? (new Date(p.ended_at) - new Date(p.started_at)) / 3_600_000 : null;
       return [p.person_name || '—', TYPE_LABELS[p.type] || p.type, fmtDateTime(p.started_at), p.ended_at ? fmtDateTime(p.ended_at) : 'En curso', fmtHours(hours)];
     }),
     styles: TABLE_STYLES,
+    bodyStyles: (periods || []).length ? {} : GRID_ROW_STYLES,
+    alternateRowStyles: (periods || []).length ? {} : GRID_ROW_STYLES,
     headStyles: HEAD_STYLES,
     margin: { left: 10, right: 10 },
   });
   drawFooterNote(doc, periodLabel);
   doc.save(`tiempos-de-servicio-${slugify(orgName)}.pdf`);
-}
-
-// RAC 100 §100.535(24)-(25) — expediente por autorización + análisis de
-// riesgos (MAUT-5.0-12-055) asociado a cada una.
-export async function generateMissionsReportPdf(missions, { orgName, logoUrl, periodLabel, format, org }) {
-  const { doc, startY } = await baseDoc({ orgName, logoUrl, format, org, title: 'Programación y Autorizaciones', subtitle: periodLabel });
-  autoTable(doc, {
-    startY,
-    head: [['MISIÓN', 'FECHA PROGRAMADA', 'PIC', 'AERONAVE', 'ZONA', 'LÍNEA DE VISTA', 'RADICADO', 'ESTADO AUTORIZACIÓN', 'ANÁLISIS DE RIESGOS']],
-    body: (missions || []).map((m) => [
-      m.name || '—',
-      fmtDateTime(m.scheduled_at),
-      m.pic_name || '—',
-      m.aircraft_label || '—',
-      m.zone || '—',
-      m.line_of_sight || '—',
-      m.radicado_number || '—',
-      m.authorization_status || 'Sin autorización asociada',
-      m.risk_signed ? 'Firmado' : m.has_risk_analysis ? 'Sin firmar' : 'Sin análisis',
-    ]),
-    styles: TABLE_STYLES,
-    headStyles: HEAD_STYLES,
-    margin: { left: 10, right: 10 },
-  });
-  drawFooterNote(doc, periodLabel);
-  doc.save(`programacion-autorizaciones-${slugify(orgName)}.pdf`);
 }
 
 // RAC 100 Apéndice 1 §2.1 — Equipo Tecnológico Asociado, con número RETA.
@@ -879,8 +868,10 @@ export async function generateEtaReportPdf(items, { orgName, logoUrl, format, or
   autoTable(doc, {
     startY,
     head: [['MARCA', 'MODELO', 'N.º RETA', 'DESCRIPCIÓN FUNCIONAL']],
-    body: (items || []).map((i) => [i.brand || '—', i.model || '—', i.reta_number || '—', i.description || '—']),
+    body: (items || []).length ? items.map((i) => [i.brand || '—', i.model || '—', i.reta_number || '—', i.description || '—']) : blankGrid(4),
     styles: TABLE_STYLES,
+    bodyStyles: (items || []).length ? {} : GRID_ROW_STYLES,
+    alternateRowStyles: (items || []).length ? {} : GRID_ROW_STYLES,
     headStyles: HEAD_STYLES,
     margin: { left: 10, right: 10 },
   });

@@ -145,7 +145,7 @@ export function drawFooterNote(doc, periodLabel) {
     // Posición según el tamaño real de la hoja (vertical u horizontal): antes quedaba fuera de las hojas horizontales.
     const pw = doc.internal.pageSize.getWidth();
     const ph = doc.internal.pageSize.getHeight();
-    doc.text(`Periodo: ${periodLabel} — Descargado el: ${downloadedAt} — página ${p}/${pageCount}`, 10, ph - 7);
+    doc.text(`${periodLabel ? `Periodo: ${periodLabel} — ` : ''}Descargado el: ${downloadedAt} — página ${p}/${pageCount}`, 10, ph - 7);
     doc.text('BitaFly · bitafly.com', pw - 10, ph - 7, { align: 'right' });
   }
 }

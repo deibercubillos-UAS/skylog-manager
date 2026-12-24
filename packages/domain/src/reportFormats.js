@@ -2,7 +2,7 @@
 // manual de operaciones (la RAC 100 no impone códigos oficiales). Puro: sin Supabase ni React.
 // Se guarda como jsonb en `organizations.report_formats`: { [reportKey]: { code, version } }.
 
-export const REPORT_FORMAT_KEYS = ['vuelos', 'uas', 'bitacora_piloto', 'mantenimiento', 'baterias', 'tripulacion', 'capacitacion', 'proveedores_lista', 'proveedores_auditoria', 'duty', 'programacion', 'eta', 'acuse_manuales', 'prevuelo'];
+export const REPORT_FORMAT_KEYS = ['vuelos', 'uas', 'bitacora_piloto', 'mantenimiento', 'baterias', 'tripulacion', 'capacitacion', 'proveedores_lista', 'proveedores_auditoria', 'duty', 'programacion', 'eta', 'acuse_manuales', 'prevuelo', 'expediente_tripulante'];
 
 /** Código sugerido cuando la organización no definió uno. Vacío = el PDF sale sin código. */
 export const REPORT_FORMAT_DEFAULTS = {
@@ -20,6 +20,7 @@ export const REPORT_FORMAT_DEFAULTS = {
   eta: '',
   acuse_manuales: '',
   prevuelo: '',
+  expediente_tripulante: '',
 };
 
 export const DEFAULT_REPORT_VERSION = '1.0';

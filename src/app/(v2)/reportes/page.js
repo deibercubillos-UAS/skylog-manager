@@ -21,6 +21,7 @@ import {
   generateMaintenanceBookPdf,
   generateBatteryReportPdf,
   generateCrewReportPdf,
+  generateCrewMemberFilePdf,
   generateTrainingReportPdf,
   generateSupplierListPdf,
   generateSupplierAuditFormPdf,
@@ -36,7 +37,8 @@ const REPORT_DEFS = [
   { key: 'vuelos', title: 'Bitácora de Vuelo por Aeronave', description: 'Por cada aeronave: su hoja de resumen (datos, totales acumulados y mantenimiento) y una hoja por cada vuelo del periodo (vacío = toda la flota).', icon: 'flight', tile: 'bg-primary text-white', wash: 'from-primary-50 to-white', needsPeriod: true, needsAircraft: true },
   { key: 'mantenimiento', title: 'Libro de Mantenimiento', description: 'Una hoja por registro de cada aeronave: información de falla y solución.', icon: 'build', tile: 'bg-amber-500 text-white', wash: 'from-amber-50 to-white', needsPeriod: true, needsAircraft: true },
   { key: 'baterias', title: 'Control de Baterías', description: 'Una hoja por batería: ciclos, condición y registro de uso.', icon: 'battery_full', tile: 'bg-emerald-500 text-white', wash: 'from-emerald-50 to-white', needsBattery: true },
-  { key: 'tripulacion', title: 'Expediente de Tripulación', description: 'Cada persona con su documento, vigencia médica y horas de vuelo acumuladas: total y por línea de vista (VLOS, EVLOS, BVLOS).', icon: 'groups', tile: 'bg-violet-500 text-white', wash: 'from-violet-50 to-white' },
+  { key: 'expediente_tripulante', title: 'Expediente de Tripulante', description: 'Un expediente por tripulante, con foto, CIPU, contacto y contacto de emergencia, certificado médico, adiciones, documentos, horas de vuelo y exámenes.', icon: 'badge', tile: 'bg-violet-600 text-white', wash: 'from-violet-50 to-white', needsCrew: true },
+  { key: 'tripulacion', title: 'Expediente General de Tripulación', description: 'La misma información de todos los tripulantes en cuadrícula, una fila por persona, para verificar al equipo de una vez.', icon: 'groups', tile: 'bg-violet-500 text-white', wash: 'from-violet-50 to-white' },
   { key: 'capacitacion', title: 'Capacitación', description: 'Evaluaciones y cumplimiento por pista.', icon: 'school', tile: 'bg-red-500 text-white', wash: 'from-red-50 to-white', needsTrainingType: true },
   { key: 'proveedores_lista', title: 'Listado de Proveedores', description: 'Proveedores inscritos: una hoja por proveedor con sus datos, certificaciones y aprobación.', icon: 'contacts', tile: 'bg-sky-600 text-white', wash: 'from-sky-50 to-white', needsSupplier: true },
   { key: 'proveedores_auditoria', title: 'Formato de Auditoría al Proveedor', description: 'Formato imprimible por proveedor con el checklist que configuró la organización (documentos, herramientas, infraestructura…).', icon: 'fact_check', tile: 'bg-sky-700 text-white', wash: 'from-sky-50 to-white', needsSupplier: true },
@@ -74,6 +76,8 @@ export default function ReportesPage() {
   const [memberId, setMemberId] = useState('');
   const [checklistList, setChecklistList] = useState([]);
   const [checklistId, setChecklistId] = useState('');
+  const [crewList, setCrewList] = useState([]);
+  const [crewId, setCrewId] = useState('');
   const [supplierId, setSupplierId] = useState('');
   const [trainingType, setTrainingType] = useState(TRAINING_TYPES[0]);
   const [busy, setBusy] = useState(false);
@@ -112,6 +116,10 @@ export default function ReportesPage() {
     fetch(`/api/reportes/acuse-manuales?organizationId=${orgId}&list=1`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => setMemberList(d?.people || []))
+      .catch(() => {});
+    fetch(`/api/reportes/tripulacion?organizationId=${orgId}&list=1`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setCrewList(d?.people || []))
       .catch(() => {});
     fetch(`/api/reportes/prevuelo?organizationId=${orgId}`)
       .then((r) => (r.ok ? r.json() : null))
@@ -205,11 +213,25 @@ export default function ReportesPage() {
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Error consultando baterías');
         await generateBatteryReportPdf(data, { orgName, logoUrl, format: fmt });
+      } else if (def.key === 'expediente_tripulante') {
+        // Un expediente por tripulante; se pide uno por uno porque cada uno trae su foto (tope de 4,5 MB por respuesta).
+        const targets = crewId ? [{ id: crewId }] : crewList;
+        const members = [];
+        let org = null;
+        for (const t of targets) {
+          const res = await fetch(`/api/reportes/tripulacion?${new URLSearchParams({ organizationId, personId: t.id })}`);
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Error consultando el expediente');
+          members.push(...(data.members || []));
+          org = data.org || org;
+        }
+        if (!members.length) throw new Error('No hay tripulantes para generar el expediente.');
+        await generateCrewMemberFilePdf(members, { orgName, org: org || orgNit, logoUrl, format: fmt });
       } else if (def.key === 'tripulacion') {
         const res = await fetch(`/api/reportes/tripulacion?organizationId=${organizationId}`);
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Error consultando la tripulación');
-        await generateCrewReportPdf(data.members, { orgName, org: orgNit, logoUrl, format: fmt });
+        await generateCrewReportPdf(data.members, { orgName, org: data.org || orgNit, logoUrl, format: fmt });
       } else if (def.key === 'capacitacion') {
         const res = await fetch(`/api/capacitacion/compliance?organizationId=${organizationId}&type=${trainingType}`);
         const data = await res.json();
@@ -269,6 +291,7 @@ export default function ReportesPage() {
         case 'vuelos': await generateAircraftLogbookPdf({ units: [], flights: [], extra: {}, org: null }, base); break;
         case 'mantenimiento': await generateMaintenanceBookPdf({ aircraft: [], events: [], unexpected: [] }, base); break;
         case 'baterias': await generateBatteryReportPdf({ batteries: [] }, base); break;
+        case 'expediente_tripulante': await generateCrewMemberFilePdf([], base); break;
         case 'tripulacion': await generateCrewReportPdf([], base); break;
         case 'capacitacion': await generateTrainingReportPdf({ evaluations: [], roster: [] }, { ...base, typeLabel: TRAINING_TYPE_LABELS[trainingType] }); break;
         case 'proveedores_lista': await generateSupplierListPdf({ suppliers: [] }, base); break;
@@ -364,6 +387,19 @@ export default function ReportesPage() {
                       <option key={b.id} value={b.id}>
                         {b.serial_number}
                         {b.model ? ` — ${b.model}` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              {def.needsCrew && (
+                <div>
+                  <label className="text-xs font-medium text-navy-400 block mb-1">Tripulante (vacío = un expediente por cada tripulante)</label>
+                  <select value={crewId} onChange={(e) => setCrewId(e.target.value)} className="text-sm border border-navy-200 rounded-lg px-2 py-1.5 min-w-[240px]">
+                    <option value="">Todos los tripulantes</option>
+                    {crewList.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.fullName}
                       </option>
                     ))}
                   </select>

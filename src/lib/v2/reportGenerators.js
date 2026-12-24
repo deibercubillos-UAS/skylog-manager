@@ -764,45 +764,194 @@ export async function generateBatteryReportPdf({ batteries, org }, { orgName, lo
   doc.save(`control-de-baterias-${slugify(orgName)}.pdf`);
 }
 
-// Expediente de Tripulación: una fila por persona con sus datos, la vigencia del certificado médico y las horas de vuelo
-// acumuladas (total y por línea de vista: VLOS, EVLOS y BVLOS; «Sin dato» = vuelos sin línea de vista registrada).
-// Las horas salen de los vuelos registrados; no se fabrican.
+// ── Expediente de Tripulación ──────────────────────────────────────────────────────────────────────────────────────
+// Dos formatos con los mismos datos (todo sale de lo registrado; nada se inventa):
+//  · Expediente de Tripulante: una hoja por persona, con foto, identificación, CIPU, contacto, contacto de emergencia,
+//    certificado médico, adiciones de la licencia, documentos del expediente, horas de vuelo y exámenes.
+//  · Expediente General de Tripulación: lo mismo en cuadrícula, una fila por persona, para verificar a todo el equipo.
+const CREW_DOC_LABELS = { cedula: 'Cédula de ciudadanía', curso_piloto: 'Curso de piloto', examen_teorico: 'Examen teórico', certificado_medico: 'Certificado médico', otro: 'Otros documentos' };
+const CREW_CORE_DOCS = ['cedula', 'curso_piloto', 'examen_teorico', 'certificado_medico'];
+const CREW_EXAM_LABELS = { operaciones: 'Operacional', mantenimiento: 'Mantenimiento', seguridad_operacional: 'Seguridad Operacional' };
+
+// Vigencia de una fecha respecto de hoy (hora de Colombia): vigente, por vencer (30 días) o vencido.
+function validityOf(iso) {
+  if (!iso) return { label: '', bad: false };
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
+  const days = Math.round((Date.parse(`${String(iso).slice(0, 10)}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
+  if (days < 0) return { label: 'Vencido', bad: true };
+  if (days <= 30) return { label: `Vence en ${days} d`, bad: false };
+  return { label: 'Vigente', bad: false };
+}
+const crewHours = (v) => Number(v || 0).toFixed(1);
+
+// Expediente de Tripulante: una hoja (vertical) por persona.
+export async function generateCrewMemberFilePdf(members, { orgName, logoUrl, format, org }) {
+  const { jsPDF } = await import('jspdf');
+  const logo = (await resolveLogo(logoUrl)) || (await fetchBitaflyLogo());
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const nit = org?.nit ? `NIT: ${org.nit}` : '';
+  const palette = formPalette(await dominantLogoColor(logo));
+  const title = 'EXPEDIENTE DE TRIPULANTE';
+  const footer = `Expediente de tripulante · Generado el ${new Date().toLocaleString('es-CO')} · Creado con BITAFLY`;
+  const list = members && members.length ? members : [{}];
+  const dateOrBlank = (d) => (d ? fmtDate(d) : '');
+
+  list.forEach((m, idx) => {
+    if (idx > 0) doc.addPage();
+    const kit = createFormKit(doc, { logo, nit, title, format, palette, width: 190 });
+    kit.header();
+    const y0 = kit.y;
+
+    // Identificación (a la izquierda) y foto (a la derecha).
+    kit.w = 156;
+    kit.section('IDENTIFICACIÓN');
+    kit.row([{ w: 156, label: 'Nombre completo' }], [m.fullName]);
+    kit.row([{ w: 36, label: 'Tipo de documento' }, { w: 60, label: 'Número de documento' }, { w: 60, label: 'CIPU (n.º de licencia)' }], [m.documentType, m.documentNumber, m.cipu]);
+    kit.row([{ w: 56, label: 'Teléfono' }, { w: 100, label: 'Correo electrónico' }], [m.phone, m.email]);
+    kit.w = 190;
+    const photoX = FORM_L + 158;
+    const photoH = kit.y - y0;
+    doc.rect(photoX, y0, 32, photoH);
+    if (m.photo?.dataUrl) {
+      try {
+        const props = doc.getImageProperties(m.photo.dataUrl);
+        const scale = Math.min(30 / props.width, (photoH - 2) / props.height);
+        const w = props.width * scale;
+        const h = props.height * scale;
+        doc.addImage(m.photo.dataUrl, m.photo.format, photoX + (32 - w) / 2, y0 + (photoH - h) / 2, w, h);
+      } catch { /* foto ilegible: queda el recuadro vacío */ }
+    } else {
+      doc.setFontSize(7);
+      doc.setTextColor(150);
+      doc.text('FOTO', photoX + 16, y0 + photoH / 2 + 1, { align: 'center' });
+      doc.setTextColor(...palette.ink);
+    }
+
+    kit.section('CONTACTO DE EMERGENCIA');
+    kit.row([{ w: 110, label: 'Nombre' }, { w: 80, label: 'Teléfono' }], [m.emergencyName, m.emergencyPhone]);
+
+    kit.section('CERTIFICADO MÉDICO');
+    const med = validityOf(m.medicalExpiry);
+    const medDoc = (m.documents || []).find((d) => d.type === 'certificado_medico');
+    kit.row([{ w: 50, label: 'Vigente hasta' }, { w: 50, label: 'Estado' }, { w: 90, label: 'Documento en el expediente' }], [dateOrBlank(m.medicalExpiry), med.label, m.id ? (medDoc ? `Sí · cargado el ${fmtDate(medDoc.uploadedAt)}` : 'No cargado') : '']);
+
+    kit.section('ADICIONES DE LA LICENCIA (CIPU)');
+    const addCols = [{ w: 110, label: 'Adición' }, { w: 40, label: 'Vigente hasta' }, { w: 40, label: 'Estado' }];
+    kit.tableHead(addCols);
+    const adds = m.additions || [];
+    for (let i = 0; i < Math.max(3, adds.length); i += 1) {
+      const a = adds[i];
+      const v = a ? validityOf(a.validUntil) : { label: '' };
+      const x1 = FORM_L + addCols[0].w;
+      const x2 = x1 + addCols[1].w;
+      doc.rect(FORM_L, kit.y, addCols[0].w, 6);
+      doc.rect(x1, kit.y, addCols[1].w, 6);
+      doc.rect(x2, kit.y, addCols[2].w, 6);
+      doc.setFontSize(8);
+      if (a) {
+        doc.text(String(a.addition), FORM_L + 2, kit.y + 4.2, { maxWidth: addCols[0].w - 4 });
+        doc.text(a.validUntil ? fmtDate(a.validUntil) : 'Sin vencimiento', x1 + addCols[1].w / 2, kit.y + 4.2, { align: 'center' });
+        doc.text(a.validUntil ? v.label : 'Vigente', x2 + addCols[2].w / 2, kit.y + 4.2, { align: 'center' });
+      }
+      kit.y += 6;
+    }
+
+    kit.section('HORAS DE VUELO ACUMULADAS');
+    const hs = m.hours || {};
+    kit.row([{ w: 31, label: 'Vuelos' }, { w: 31, label: 'Horas totales' }, { w: 32, label: 'Horas VLOS' }, { w: 32, label: 'Horas EVLOS' }, { w: 32, label: 'Horas BVLOS' }, { w: 32, label: 'Horas sin dato' }], m.id ? [String(hs.flights ?? 0), crewHours(hs.hours), crewHours(hs.VLOS), crewHours(hs.EVLOS), crewHours(hs.BVLOS), crewHours(hs.other)] : []);
+
+    kit.section('DOCUMENTOS DEL EXPEDIENTE');
+    const docCols = [{ w: 90, label: 'Documento' }, { w: 40, label: 'En el expediente' }, { w: 60, label: 'Fecha de carga' }];
+    kit.tableHead(docCols);
+    Object.entries(CREW_DOC_LABELS).forEach(([key, label]) => {
+      const d = (m.documents || []).find((x) => x.type === key);
+      doc.rect(FORM_L, kit.y, docCols[0].w, 6);
+      doc.rect(FORM_L + docCols[0].w, kit.y, docCols[1].w, 6);
+      doc.rect(FORM_L + docCols[0].w + docCols[1].w, kit.y, docCols[2].w, 6);
+      doc.setFontSize(8);
+      doc.text(label, FORM_L + 2, kit.y + 4.2);
+      if (m.id) {
+        doc.text(d ? 'Sí' : 'No', FORM_L + docCols[0].w + docCols[1].w / 2, kit.y + 4.2, { align: 'center' });
+        if (d) doc.text(fmtDate(d.uploadedAt), FORM_L + docCols[0].w + docCols[1].w + docCols[2].w / 2, kit.y + 4.2, { align: 'center' });
+      }
+      kit.y += 6;
+    });
+
+    kit.section('CAPACITACIÓN (EXÁMENES)');
+    const exCols = [{ w: 70, label: 'Pista' }, { w: 40, label: 'Resultado' }, { w: 35, label: 'Nota' }, { w: 45, label: 'Fecha' }];
+    kit.tableHead(exCols);
+    Object.entries(CREW_EXAM_LABELS).forEach(([key, label]) => {
+      const e = (m.exams || []).find((x) => x.type === key);
+      let x = FORM_L;
+      exCols.forEach((c) => { doc.rect(x, kit.y, c.w, 6); x += c.w; });
+      doc.setFontSize(8);
+      doc.text(label, FORM_L + 2, kit.y + 4.2);
+      if (m.id) {
+        doc.text(e ? (e.passed ? 'Aprobado' : 'No aprobado') : 'Sin intentos', FORM_L + exCols[0].w + exCols[1].w / 2, kit.y + 4.2, { align: 'center' });
+        if (e) {
+          doc.text(e.score != null ? `${Number(e.score).toFixed(0)}%` : '', FORM_L + exCols[0].w + exCols[1].w + exCols[2].w / 2, kit.y + 4.2, { align: 'center' });
+          doc.text(fmtDate(e.at), FORM_L + exCols[0].w + exCols[1].w + exCols[2].w + exCols[3].w / 2, kit.y + 4.2, { align: 'center' });
+        }
+      }
+      kit.y += 6;
+    });
+
+    kit.section('OBSERVACIONES');
+    kit.box('', 14);
+    kit.section('FIRMAS');
+    kit.row([{ w: 95, label: 'Tripulante (nombre y firma)' }, { w: 95, label: 'Responsable del expediente (nombre y firma)' }], []);
+    kit.box('', 10);
+    kit.footnote(footer);
+  });
+
+  doc.save(`expediente-tripulante-${slugify(orgName)}${list.length === 1 && list[0].fullName ? `-${slugify(list[0].fullName)}` : ''}.pdf`);
+}
+
+// Expediente General de Tripulación: la misma información en cuadrícula, una fila por persona. En blanco sale la cuadrícula vacía.
 export async function generateCrewReportPdf(members, { orgName, logoUrl, format, org }) {
-  const { doc, startY } = await baseDoc({ orgName, logoUrl, format, org, title: 'Expediente de Tripulación', subtitle: 'Horas de vuelo acumuladas a la fecha de descarga' });
-  const hrs = (v) => Number(v || 0).toFixed(1);
+  const { doc, startY } = await baseDoc({ orgName, logoUrl, format, org, title: 'Expediente General de Tripulación', subtitle: 'Estado a la fecha de descarga' });
   const list = members || [];
-  const sum = (k) => list.reduce((acc, m) => acc + Number(m.hours?.[k] || 0), 0);
-  const body = list.map((m) => [
-    m.full_name || '—',
-    m.document_number ? `${m.document_type || ''} ${m.document_number}`.trim() : '—',
-    m.email || '—',
-    m.medical_cert_expiry ? fmtDate(m.medical_cert_expiry) : '—',
-    String(m.hours?.flights ?? 0),
-    hrs(m.hours?.hours),
-    hrs(m.hours?.VLOS),
-    hrs(m.hours?.EVLOS),
-    hrs(m.hours?.BVLOS),
-    hrs(m.hours?.other),
-  ]);
   const blank = !list.length;
-  if (blank) body.push(...blankGrid(10));
-  if (list.length) body.push(['TOTAL TRIPULACIÓN', '', '', '', String(list.reduce((acc, m) => acc + Number(m.hours?.flights || 0), 0)), hrs(sum('hours')), hrs(sum('VLOS')), hrs(sum('EVLOS')), hrs(sum('BVLOS')), hrs(sum('other'))]);
+  const docsOf = (m) => {
+    const have = new Set((m.documents || []).map((d) => d.type));
+    return `${CREW_CORE_DOCS.filter((k) => have.has(k)).length}/${CREW_CORE_DOCS.length}`;
+  };
+  const body = list.map((m) => {
+    const med = validityOf(m.medicalExpiry);
+    return [
+      m.fullName || '—',
+      m.documentNumber ? `${m.documentType || ''} ${m.documentNumber}`.trim() : '—',
+      m.cipu || '—',
+      m.phone || '—',
+      m.email || '—',
+      [m.emergencyName, m.emergencyPhone].filter(Boolean).join(' · ') || '—',
+      m.medicalExpiry ? `${fmtDate(m.medicalExpiry)}${med.label ? ` (${med.label})` : ''}` : '—',
+      (m.additions || []).map((a) => `${a.addition}${a.validUntil ? ` (${fmtDate(a.validUntil)})` : ''}`).join('; ') || '—',
+      docsOf(m),
+      String((m.exams || []).filter((e) => e.passed).length),
+      crewHours(m.hours?.hours),
+      crewHours(m.hours?.VLOS),
+      crewHours(m.hours?.EVLOS),
+      crewHours(m.hours?.BVLOS),
+    ];
+  });
+  if (blank) body.push(...blankGrid(14));
   autoTable(doc, {
     startY,
-    head: [['NOMBRE', 'DOCUMENTO', 'CORREO', 'VENCE CERT. MÉDICO', 'VUELOS', 'HORAS TOTALES', 'HORAS VLOS', 'HORAS EVLOS', 'HORAS BVLOS', 'HORAS SIN DATO']],
+    head: [['NOMBRE', 'DOCUMENTO', 'CIPU', 'TELÉFONO', 'CORREO', 'CONTACTO DE EMERGENCIA', 'CERT. MÉDICO (VENCE)', 'ADICIONES (VIGENCIA)', 'DOCS', 'EXÁM. APROB.', 'H. TOTAL', 'H. VLOS', 'H. EVLOS', 'H. BVLOS']],
     body,
-    styles: TABLE_STYLES,
+    styles: { ...TABLE_STYLES, fontSize: 6.3, cellPadding: 1.1, overflow: 'linebreak' },
     bodyStyles: blank ? GRID_ROW_STYLES : {},
     alternateRowStyles: blank ? GRID_ROW_STYLES : {},
     headStyles: HEAD_STYLES,
-    columnStyles: { 4: { halign: 'right' }, 5: { halign: 'right', fontStyle: 'bold' }, 6: { halign: 'right' }, 7: { halign: 'right' }, 8: { halign: 'right' }, 9: { halign: 'right' } },
+    columnStyles: { 0: { cellWidth: 36 }, 1: { cellWidth: 24 }, 2: { cellWidth: 19 }, 3: { cellWidth: 19 }, 4: { cellWidth: 29 }, 5: { cellWidth: 31 }, 6: { cellWidth: 24 }, 7: { cellWidth: 28 }, 8: { cellWidth: 9, halign: 'center' }, 9: { cellWidth: 10, halign: 'center' }, 10: { cellWidth: 12, halign: 'right', fontStyle: 'bold' }, 11: { cellWidth: 12, halign: 'right' }, 12: { cellWidth: 12, halign: 'right' }, 13: { cellWidth: 12, halign: 'right' } },
     didParseCell: (d) => {
-      if (list.length && d.section === 'body' && d.row.index === body.length - 1) d.cell.styles.fontStyle = 'bold';
+      if (d.section === 'body' && typeof d.cell.raw === 'string' && d.cell.raw.includes('Vencido')) d.cell.styles.textColor = [185, 28, 28];
     },
     margin: { left: 10, right: 10 },
   });
-  drawFooterNote(doc, 'Horas acumuladas a la fecha de descarga');
-  doc.save(`tripulacion-${slugify(orgName)}.pdf`);
+  drawFooterNote(doc, '');
+  doc.save(`expediente-general-tripulacion-${slugify(orgName)}.pdf`);
 }
 
 export async function generateTrainingReportPdf({ evaluations, roster }, { orgName, logoUrl, typeLabel, format, org }) {

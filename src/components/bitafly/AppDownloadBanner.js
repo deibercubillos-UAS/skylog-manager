@@ -17,7 +17,7 @@ const DISMISS_KEY = 'bitafly_app_banner_dismissed';
 
 // Rutas donde NO tiene sentido el aviso (app autenticada y flujos de sesión).
 const HIDDEN_PREFIXES = [
-  '/inicio', '/flota', '/operacion', '/organizacion', '/perfil', '/polizas', '/proveedores',
+  '/inicio', '/flota', '/operacion', '/organizacion', '/emergencias', '/perfil', '/polizas', '/proveedores',
   '/reportes', '/sms', '/suscripcion', '/aerocivil', '/capacitacion', '/manuales',
   '/listas-de-chequeo', '/admin', '/verificacion', '/solicitud-pendiente', '/cotizaciones',
   '/bienvenida', '/login', '/registro', '/reset-password', '/update-password',

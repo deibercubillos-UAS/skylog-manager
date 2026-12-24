@@ -6,12 +6,12 @@
 // organización"). Migrado al lenguaje visual moderno (`SectionHero`/
 // `StatCard`) — Organización era una de las últimas páginas de V2 que
 // seguía en `PageHero`/`@skylog/ui` puro.
+import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SectionHero, StatCard } from '../_components/SectionHero';
 import { Field, Button } from '@skylog/ui';
 import Designations from './_Designations';
 import DangerousGoods from './_DangerousGoods';
-import EmergencyContacts from './_EmergencyContacts';
 import { fetchDutyContext, pickOrganizationId } from '@/lib/v2/dutyContextClient';
 
 const ROLE_LABELS = {
@@ -454,7 +454,13 @@ export default function OrganizacionPage() {
 
       <Designations organizationId={organizationId} members={members} />
 
-      <EmergencyContacts organizationId={organizationId} />
+      <div className="bg-white rounded-2xl border border-navy-100 p-4 flex items-center justify-between gap-3 flex-wrap">
+        <div>
+          <p className="text-sm font-semibold text-navy">Números de emergencia</p>
+          <p className="text-xs text-navy-400">123, bomberos, torre de control… a quién llamar en caso de accidente, incidente o emergencia.</p>
+        </div>
+        <Link href="/emergencias" prefetch={false} className="text-xs font-semibold text-primary-700 hover:underline min-h-[36px] inline-flex items-center">Abrir Emergencias →</Link>
+      </div>
 
       <DangerousGoods key={cert?.dangerous_goods_declared_at || 'none'} organizationId={organizationId} cert={cert} canSign={currentOrg?.permissions?.['AD10'] === 'edit'} onSaved={() => loadCert(organizationId)} />
 

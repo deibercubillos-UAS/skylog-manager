@@ -49,6 +49,7 @@ const NAV_LINKS = [
   { name: 'Despacho', icon: 'rocket_launch', href: '/operacion/despacho', group: 'Operación' },
   { name: 'Meteorología', icon: 'partly_cloudy_day', href: '/operacion/meteorologia', group: 'Operación' },
   { name: 'Tiempo de servicio', icon: 'schedule', href: '/operacion/duty', group: 'Operación' },
+  { name: 'Emergencias', icon: 'emergency', href: '/emergencias', group: 'Operación' },
   { name: 'Aeronaves', icon: 'flight', href: '/flota', group: 'Flota & Equipo' },
   { name: 'Baterías y Componentes', icon: 'battery_full', href: '/flota/baterias', group: 'Flota & Equipo' },
   { name: 'Tripulación', icon: 'groups', href: '/flota/tripulacion', group: 'Flota & Equipo', perm: 'K1' },

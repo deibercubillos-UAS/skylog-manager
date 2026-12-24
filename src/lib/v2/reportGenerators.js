@@ -606,6 +606,63 @@ export async function generateSupplierAuditFormPdf({ suppliers, criteria, org },
   doc.save(`auditoria-proveedores-formato-${slugify(orgName)}.pdf`);
 }
 
+// Directorio de emergencias: los números que cargó la organización (123, bomberos, torre de control, aseguradora…) para
+// llevar impreso. Sin números salen renglones vacíos para escribirlos a mano. No se precarga ningún número.
+const EMERGENCY_MIN_ROWS = 12;
+export async function generateEmergencyDirectoryPdf({ contacts, org }, { orgName, logoUrl, format }) {
+  const { jsPDF } = await import('jspdf');
+  const logo = (await resolveLogo(logoUrl)) || (await fetchBitaflyLogo());
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const nit = org?.nit ? `NIT: ${org.nit}` : '';
+  const palette = formPalette(await dominantLogoColor(logo));
+  const title = 'NÚMEROS DE EMERGENCIA';
+  const footer = `Directorio de emergencias · Generado el ${new Date().toLocaleString('es-CO')} · Creado con BITAFLY`;
+  const cols = [{ w: 10, label: 'N.º' }, { w: 58, label: 'Servicio o entidad' }, { w: 34, label: 'Teléfono' }, { w: 88, label: 'Detalle, correo y notas' }];
+  const rows = contacts || [];
+
+  let kit = createFormKit(doc, { logo, nit, title, format, palette, width: 190 });
+  kit.header();
+  const newPage = () => {
+    kit.footnote(footer);
+    doc.addPage();
+    kit = createFormKit(doc, { logo, nit, title, format, palette, width: 190 });
+    kit.header();
+    kit.section('EN CASO DE ACCIDENTE, INCIDENTE O EMERGENCIA (continuación)');
+    kit.tableHead(cols);
+  };
+  kit.section('EN CASO DE ACCIDENTE, INCIDENTE O EMERGENCIA');
+  kit.tableHead(cols);
+  const total = Math.max(EMERGENCY_MIN_ROWS, rows.length);
+  for (let i = 0; i < total; i += 1) {
+    const c = rows[i];
+    const detail = c ? [c.role, c.email, c.notes].filter(Boolean).join(' · ') : '';
+    doc.setFontSize(8);
+    const nameLines = c ? doc.splitTextToSize(String(c.name), cols[1].w - 4) : [];
+    const detailLines = detail ? doc.splitTextToSize(detail, cols[3].w - 4) : [];
+    const h = Math.max(10, Math.max(nameLines.length, detailLines.length) * 3.8 + 3);
+    if (kit.y + h > 270) newPage();
+    let x = FORM_L;
+    cols.forEach((col) => { doc.rect(x, kit.y, col.w, h); x += col.w; });
+    doc.setFontSize(8);
+    doc.text(String(i + 1), FORM_L + cols[0].w / 2, kit.y + h / 2 + 1.2, { align: 'center' });
+    if (nameLines.length) { doc.setFont('helvetica', 'bold'); doc.text(nameLines, FORM_L + cols[0].w + 2, kit.y + 4.5); doc.setFont('helvetica', 'normal'); }
+    if (c?.phone) {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(11);
+      doc.text(String(c.phone), FORM_L + cols[0].w + cols[1].w + cols[2].w / 2, kit.y + h / 2 + 1.6, { align: 'center', maxWidth: cols[2].w - 3 });
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+    }
+    if (detailLines.length) doc.text(detailLines, FORM_L + cols[0].w + cols[1].w + cols[2].w + 2, kit.y + 4.5);
+    kit.y += h;
+  }
+  if (kit.y + 24 > 270) newPage();
+  kit.section('OBSERVACIONES');
+  kit.box('', 16);
+  kit.footnote(footer);
+  doc.save(`numeros-de-emergencia-${slugify(orgName)}.pdf`);
+}
+
 // Acuse de recibo de manuales y documentación: formato imprimible (una persona) con la lista de los manuales vigentes de
 // la organización —título, categoría, versión y vigencia—, constancia de recibo y firmas. La fecha de recibo se llena solo
 // si la persona ya confirmó la lectura en BitaFly; lo demás (documento de identidad, firma, observaciones) queda en blanco.

@@ -50,6 +50,29 @@ export async function POST(request) {
   return Response.json({ contact: data });
 }
 
+export async function PATCH(request) {
+  const s = await session();
+  if (s.error) return s.error;
+  const body = await request.json().catch(() => ({}));
+  const { organizationId, id } = body;
+  if (!id || !organizationId || !membershipsCanEdit(s.memberships, organizationId, 'AD5')) return Response.json({ error: 'Solo un gestor puede editar los contactos de emergencia' }, { status: 403 });
+  const name = clean(body.name, 150);
+  if (!name) return Response.json({ error: 'El nombre es obligatorio' }, { status: 400 });
+  const phone = clean(body.phone, 60);
+  const email = clean(body.email, 150);
+  if (!phone && !email) return Response.json({ error: 'Indica un teléfono o un correo' }, { status: 400 });
+  const { data, error } = await s.supabase
+    .from('organization_emergency_contacts')
+    .update({ name, role: clean(body.role, 100), phone, email, notes: clean(body.notes, 500) })
+    .eq('id', id)
+    .eq('organization_id', organizationId)
+    .select()
+    .maybeSingle();
+  if (error) return dbError(error, 'organizacion/emergency-contacts');
+  if (!data) return Response.json({ error: 'No se encontró el contacto o no tienes permiso' }, { status: 404 });
+  return Response.json({ contact: data });
+}
+
 export async function DELETE(request) {
   const s = await session();
   if (s.error) return s.error;

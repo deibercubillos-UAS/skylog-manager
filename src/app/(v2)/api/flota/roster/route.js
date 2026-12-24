@@ -34,9 +34,9 @@ export async function GET(request) {
     return Response.json({ error: 'Tu rol no puede ver la tripulación' }, { status: 403 });
   }
 
-  const { data: roster, error } = await supabase
+  const { data: rosterRaw, error } = await supabase
     .from('memberships')
-    .select('id, role, status, started_at, person:person_id(id, full_name, document_type, document_number, phone, email, license_number, medical_cert_expiry)')
+    .select('id, role, status, started_at, person:person_id(id, full_name, document_type, document_number, phone, email, license_number, medical_cert_expiry, emergency_contact_name, emergency_contact_phone)')
     .eq('organization_id', organizationId)
     .eq('status', 'activa')
     .order('role', { ascending: true });
@@ -45,6 +45,13 @@ export async function GET(request) {
   // Para un gestor: quién ya tiene acceso (cuenta). Quien no lo tiene puede ser invitado por correo (Etapa C).
   // Solo se expone el booleano, nunca los datos de la cuenta.
   const isManager = membershipsCanEdit(memberships, organizationId, 'K2');
+  // El contacto de emergencia es un dato personal: solo lo ve quien puede editar a las personas (K4), para completarlo.
+  const canSeeEmergency = membershipsCanEdit(memberships, organizationId, 'K4');
+  const roster = (rosterRaw || []).map((m) => {
+    if (canSeeEmergency) return m;
+    const { emergency_contact_name: _n, emergency_contact_phone: _p, ...person } = m.person || {};
+    return { ...m, person };
+  });
   let withAccess = roster;
   if (isManager && (roster || []).length) {
     const { data: accounts } = await createAdminClient().from('accounts').select('person_id').in('person_id', roster.map((m) => m.person.id));

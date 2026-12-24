@@ -130,6 +130,8 @@ export default function TripulacionPage() {
       phone: m.person.phone || '',
       licenseNumber: m.person.license_number || '',
       medicalCertExpiry: m.person.medical_cert_expiry || '',
+      emergencyContactName: m.person.emergency_contact_name || '',
+      emergencyContactPhone: m.person.emergency_contact_phone || '',
       role: m.role,
     });
   }
@@ -148,6 +150,8 @@ export default function TripulacionPage() {
           phone: editForm.phone,
           licenseNumber: editForm.licenseNumber,
           medicalCertExpiry: editForm.medicalCertExpiry || null,
+          emergencyContactName: editForm.emergencyContactName,
+          emergencyContactPhone: editForm.emergencyContactPhone,
         }),
       });
       const personData = await personRes.json();
@@ -215,6 +219,8 @@ export default function TripulacionPage() {
           <Field label="Teléfono" value={editForm.phone} onChange={(e) => setEditForm((f) => ({ ...f, phone: e.target.value }))} />
           <Field label="N.º de licencia" value={editForm.licenseNumber} onChange={(e) => setEditForm((f) => ({ ...f, licenseNumber: e.target.value }))} />
           <Field label="Vigencia certificado médico" type="date" value={editForm.medicalCertExpiry} onChange={(e) => setEditForm((f) => ({ ...f, medicalCertExpiry: e.target.value }))} />
+          <Field label="Contacto de emergencia (nombre y parentesco)" value={editForm.emergencyContactName} onChange={(e) => setEditForm((f) => ({ ...f, emergencyContactName: e.target.value }))} />
+          <Field label="Teléfono de emergencia" value={editForm.emergencyContactPhone} onChange={(e) => setEditForm((f) => ({ ...f, emergencyContactPhone: e.target.value }))} />
         </div>
         <Button type="button" onClick={() => handleSaveEdit(m)} disabled={busy} className="mt-1">
           {busy ? 'Guardando…' : 'Guardar cambios'}

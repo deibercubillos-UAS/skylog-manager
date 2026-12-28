@@ -1164,21 +1164,9 @@ export async function generateIndicatorsReportPdf(indicators, monthly, { orgName
   doc.save(`indicadores-sms-${slugify(orgName)}.pdf`);
 }
 
-// SMS — Peligros identificados y su evaluación de riesgo (matriz). Una fila por
-// peligro con su zona inicial/residual, el aprobador requerido según la zona, el
-// estado de aceptación (quién/rol/fecha o pendiente), sus controles y el KPI que
-// lo mide. Instantánea de solo lectura; nada se fabrica: un peligro sin evaluar
-// aparece con sus celdas en «—».
-const ZONE_LABELS_PDF = { aceptable: 'Aceptable', tolerable: 'Tolerable', inaceptable: 'Inaceptable' };
-const APPROVER_LABELS_PDF = {
-  auto: 'Automático',
-  admin: 'Gerente General',
-  jefe_pilotos: 'Jefe de pilotos',
-  gerente_sms: 'Gerente SMS',
-  srb: 'SRB (comité)',
-  sag: 'SAG (comité)',
-};
-const HAZARD_SOURCE_LABELS_PDF = { observacion: 'Observación', reporte: 'Reporte', auditoria: 'Auditoría', investigacion: 'Investigación' };
+// SMS — Peligros identificados y sus controles, precedidos por la gráfica de la
+// matriz de riesgo. Instantánea de solo lectura; nada se fabrica (un peligro sin
+// controles aparece como «Sin controles registrados»).
 
 // Colores de zona para la rejilla de la matriz (fondo suave + texto legible).
 const ZONE_FILL_PDF = {
@@ -1230,48 +1218,28 @@ function drawRiskMatrixGrid(doc, startY, matrix) {
   return doc.lastAutoTable.finalY + 8;
 }
 
-export async function generateHazardRiskPdf(hazards, { controls = [], indicators = [], roster = [], approvalRules = {}, matrix = null, orgName, logoUrl, nit, format }) {
+export async function generateHazardRiskPdf(hazards, { controls = [], matrix = null, orgName, logoUrl, nit, format }) {
   const { doc, startY } = await baseDoc({ orgName, logoUrl, format, org: { nit }, title: 'Gestión del Riesgo', subtitle: 'Peligros identificados y su evaluación' });
   const hz = hazards || [];
   const tableStartY = drawRiskMatrixGrid(doc, startY, matrix);
 
-  const body = hz.map((h) => {
-    const assessments = h.risk_assessments || [];
-    const latest = assessments[assessments.length - 1];
-    const initialZone = latest?.initial_zone || null;
-    const residualZone = latest?.residual_zone || null;
-    const effectiveZone = residualZone || initialZone;
-    const requiredApprover = effectiveZone ? approvalRules[effectiveZone] : null;
+  const body = hz.map((h, idx) => {
     const myControls = controls.filter((c) => c.hazard_id === h.id);
-    const kpis = indicators.filter((i) => !i.is_official && i.hazard_id === h.id);
-
-    let acceptance = '—';
-    if (effectiveZone && requiredApprover === 'auto') acceptance = 'Automática';
-    else if (latest?.accepted_by) {
-      const person = roster.find((p) => p.person_id === latest.accepted_by || p.id === latest.accepted_by);
-      const who = person?.name || 'Registrado';
-      const role = latest.accepted_role ? ` (${APPROVER_LABELS_PDF[latest.accepted_role] || latest.accepted_role})` : '';
-      acceptance = `${who}${role} · ${fmtDate(latest.accepted_at)}`;
-    } else if (effectiveZone && requiredApprover) acceptance = `Pendiente — ${APPROVER_LABELS_PDF[requiredApprover] || requiredApprover}`;
-
-    return [
-      h.description || '—',
-      HAZARD_SOURCE_LABELS_PDF[h.source] || h.source || '—',
-      initialZone ? ZONE_LABELS_PDF[initialZone] : 'Sin evaluar',
-      residualZone ? ZONE_LABELS_PDF[residualZone] : '—',
-      acceptance,
-      myControls.length ? myControls.map((c) => c.description).join('; ') : '—',
-      kpis.length ? kpis.map((k) => k.name).join('; ') : '—',
-    ];
+    const controlsText = myControls.length ? myControls.map((c, i) => `${i + 1}. ${c.description}`).join('\n') : 'Sin controles registrados';
+    return [String(idx + 1), h.description || '—', controlsText];
   });
 
   autoTable(doc, {
     startY: tableStartY,
-    head: [['PELIGRO', 'ORIGEN', 'ZONA INICIAL', 'ZONA RESIDUAL', 'ACEPTACIÓN', 'CONTROLES', 'KPI QUE LO MIDE']],
-    body: body.length ? body : [['Sin peligros registrados todavía', '—', '—', '—', '—', '—', '—']],
-    styles: TABLE_STYLES,
-    headStyles: HEAD_STYLES,
-    columnStyles: { 0: { cellWidth: 55 }, 4: { cellWidth: 45 }, 5: { cellWidth: 50 }, 6: { cellWidth: 40 } },
+    head: [['#', 'PELIGRO', 'CONTROLES']],
+    body: body.length ? body : [['—', 'Sin peligros registrados todavía', '—']],
+    styles: { ...TABLE_STYLES, halign: 'center', valign: 'middle' },
+    headStyles: { ...HEAD_STYLES, halign: 'center' },
+    columnStyles: {
+      0: { cellWidth: 12 },
+      1: { cellWidth: 95 },
+      2: { halign: 'left' },
+    },
     margin: { left: 10, right: 10 },
   });
 

@@ -26,6 +26,7 @@ import IconField from './_IconField';
 import JoinOrganization from './_JoinOrganization';
 import PrivacySection from './_PrivacySection';
 import TwoFactor from './_TwoFactor';
+import DjiConnection from './_DjiConnection';
 import { fetchDutyContext, pickOrganizationId } from '@/lib/v2/dutyContextClient';
 
 const ROLE_LABELS = {
@@ -296,6 +297,11 @@ export default function PerfilPage() {
                 Cerrar sesión
               </Button>
             </div>
+          </SectionCard>
+
+          {/* Conexión DJI Fly (bóveda de credenciales) */}
+          <SectionCard icon="flight" tile="bg-sky-600 text-white" wash="from-sky-50 to-white" title="Conexión DJI Fly" description="Conecta tu cuenta DJI para descargar tus registros de vuelo">
+            <DjiConnection organizationId={pickOrganizationId(context)} />
           </SectionCard>
 
           {/* Privacidad y datos (Ley 1581) */}

@@ -1223,15 +1223,28 @@ export async function generateHazardRiskPdf(hazards, { controls = [], matrix = n
   const hz = hazards || [];
   const tableStartY = drawRiskMatrixGrid(doc, startY, matrix);
 
-  const body = hz.map((h, idx) => {
+  // Una fila por CONTROL para que cada uno quede en su propia casilla. El número
+  // del peligro y su descripción se combinan (rowSpan) sobre sus controles, de modo
+  // que el peligro aparece una sola vez y sus controles se leen por separado.
+  const body = [];
+  hz.forEach((h, idx) => {
     const myControls = controls.filter((c) => c.hazard_id === h.id);
-    const controlsText = myControls.length ? myControls.map((c, i) => `${i + 1}. ${c.description}`).join('\n') : 'Sin controles registrados';
-    return [String(idx + 1), h.description || '—', controlsText];
+    const n = Math.max(myControls.length, 1);
+    const numCell = { content: String(idx + 1), rowSpan: n, styles: { valign: 'middle' } };
+    const hazardCell = { content: h.description || '—', rowSpan: n, styles: { valign: 'middle', halign: 'left' } };
+    if (myControls.length === 0) {
+      body.push([numCell, hazardCell, { content: 'Sin controles registrados', styles: { halign: 'left', textColor: [150, 150, 150] } }]);
+      return;
+    }
+    myControls.forEach((c, i) => {
+      const controlCell = { content: `${i + 1}. ${c.description}`, styles: { halign: 'left' } };
+      body.push(i === 0 ? [numCell, hazardCell, controlCell] : [controlCell]);
+    });
   });
 
   autoTable(doc, {
     startY: tableStartY,
-    head: [['#', 'PELIGRO', 'CONTROLES']],
+    head: [['#', 'PELIGRO', 'CONTROL']],
     body: body.length ? body : [['—', 'Sin peligros registrados todavía', '—']],
     styles: { ...TABLE_STYLES, halign: 'center', valign: 'middle' },
     headStyles: { ...HEAD_STYLES, halign: 'center' },

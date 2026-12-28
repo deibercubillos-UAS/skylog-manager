@@ -11,6 +11,7 @@ export const NOTIFICATION_TYPES = {
   sms_caso_asignado: { label: 'Caso asignado', icon: 'assignment_ind' },
   sms_plazo: { label: 'Plazo SMS', icon: 'alarm' },
   sms_riesgo_aprobacion: { label: 'Riesgo por aprobar', icon: 'gavel' },
+  sms_peligro_propuesto: { label: 'Peligro propuesto', icon: 'add_alert' },
   custodia_abierta: { label: 'Custodia legal', icon: 'gavel' },
   vencimiento: { label: 'Vencimiento', icon: 'event_busy' },
   anuncio: { label: 'Anuncio', icon: 'campaign' },

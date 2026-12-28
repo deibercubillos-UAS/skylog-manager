@@ -591,7 +591,7 @@ function ChecklistRiskPanel({ organizationId, isManager }) {
 
 // Tarjeta completa de UN peligro: identificación, evaluación, controles con
 // evidencia, criterio de aceptación y el KPI que lo mide.
-function HazardCard({ hazard, matrix, approvalRules, isManager, canApproveAs, barriers, controls, indicators, roster, currentOrg, organizationId, onChanged, onNewControl, onEditHazard, onDeleteHazard }) {
+function HazardCard({ hazard, matrix, approvalRules, isManager, canApproveAs, barriers, controls, indicators, roster, currentOrg, organizationId, onChanged, onNewControl, onEditHazard, onDeleteHazard, onReviewHazard }) {
   const [expanded, setExpanded] = useState(false);
   const [evalOpen, setEvalOpen] = useState(false);
   const [evalForm, setEvalForm] = useState({ probabilityCode: '', severityCode: '', mitigation: '', residualProbabilityCode: '', residualSeverityCode: '' });
@@ -737,6 +737,18 @@ function HazardCard({ hazard, matrix, approvalRules, isManager, canApproveAs, ba
           </div>
         </button>
         <div className="flex items-center gap-1 shrink-0">
+          {hazard.status === 'propuesto' && (
+            <span className="text-[10px] font-bold rounded-full px-2 py-0.5 bg-amber-100 text-amber-800">Propuesto</span>
+          )}
+          {hazard.status === 'rechazado' && (
+            <span className="text-[10px] font-bold rounded-full px-2 py-0.5 bg-navy-100 text-navy-500">Rechazado</span>
+          )}
+          {isManager && hazard.status === 'propuesto' && onReviewHazard && (
+            <>
+              <button type="button" onClick={() => onReviewHazard(hazard, 'aceptado')} className="text-[10px] font-bold rounded-full px-2 py-0.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100">Aceptar</button>
+              <button type="button" onClick={() => onReviewHazard(hazard, 'rechazado')} className="text-[10px] font-bold rounded-full px-2 py-0.5 bg-red-50 text-red-600 hover:bg-red-100">Rechazar</button>
+            </>
+          )}
           {latest && (
             <span className={`text-[10px] font-semibold rounded-full px-2 py-0.5 ${zoneMeta(effectiveZone).color}`}>{zoneMeta(effectiveZone).label}</span>
           )}
@@ -1302,6 +1314,21 @@ export default function RiesgosPage() {
       setHazardBusy(false);
     }
   }
+  async function handleReviewHazard(h, status) {
+    setError(null);
+    try {
+      const res = await fetch(`/api/sms/hazards/${h.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'No se pudo actualizar el peligro');
+      reloadHazardData(organizationId);
+    } catch (err) {
+      setError(err.message);
+    }
+  }
   async function handleDeleteHazard(h) {
     const n = controls.filter((c) => c.hazard_id === h.id).length;
     const extra = n > 0 ? ` y sus ${n} control${n === 1 ? '' : 'es'} (con avances y evidencias)` : '';
@@ -1346,19 +1373,15 @@ export default function RiesgosPage() {
                 {pdfBusy ? 'Generando…' : 'Descargar PDF'}
               </Button>
             )}
-            {isManager && (
-              <>
-                <Button variant="secondary" onClick={() => (showHazardForm && !editHazardId ? closeHazardForm() : startNewHazard())}>
-                  <span className="material-symbols-outlined text-base align-middle mr-1">report_problem</span>
-                  Nuevo peligro
-                </Button>
-                {hazards.length > 0 && (
-                  <Button onClick={() => { setPresetHazardId(''); setShowControlForm(true); }}>
-                    <span className="material-symbols-outlined text-base align-middle mr-1">add</span>
-                    Nuevo control
-                  </Button>
-                )}
-              </>
+            <Button variant="secondary" onClick={() => (showHazardForm && !editHazardId ? closeHazardForm() : startNewHazard())}>
+              <span className="material-symbols-outlined text-base align-middle mr-1">report_problem</span>
+              {isManager ? 'Nuevo peligro' : 'Proponer peligro'}
+            </Button>
+            {isManager && hazards.length > 0 && (
+              <Button onClick={() => { setPresetHazardId(''); setShowControlForm(true); }}>
+                <span className="material-symbols-outlined text-base align-middle mr-1">add</span>
+                Nuevo control
+              </Button>
             )}
           </div>
         }
@@ -1377,9 +1400,12 @@ export default function RiesgosPage() {
       <BarriersPanel organizationId={organizationId} isManager={isManager} barriers={barriers} onCreated={() => loadBarriers(organizationId)} />
       <ChecklistRiskPanel organizationId={organizationId} isManager={isManager} />
 
-      {isManager && showHazardForm && (
+      {showHazardForm && (
         <form onSubmit={handleSaveHazard} className="rounded-2xl border border-navy-100 bg-white p-4 space-y-3">
-          <p className="text-sm font-bold text-navy">{editHazardId ? 'Editar peligro' : 'Nuevo peligro'}</p>
+          <p className="text-sm font-bold text-navy">{editHazardId ? 'Editar peligro' : isManager ? 'Nuevo peligro' : 'Proponer peligro'}</p>
+          {!isManager && !editHazardId && (
+            <p className="text-xs text-amber-700 bg-amber-50 rounded-lg px-3 py-2">Tu propuesta quedará pendiente de revisión; el gestor SMS la aceptará o rechazará.</p>
+          )}
           <div>
             <label className="text-xs font-medium text-navy-400 block mb-1">Peligro</label>
             <input value={hazardForm.description} onChange={(e) => setHazardForm((f) => ({ ...f, description: e.target.value }))} required className="w-full text-sm border border-navy-200 rounded-lg px-3 py-2" placeholder="Ej. Pérdida de enlace de control en zona urbana" />
@@ -1396,7 +1422,7 @@ export default function RiesgosPage() {
           </div>
           {hazardError && <p className="text-xs text-red-600">{hazardError}</p>}
           <div className="flex gap-2">
-            <Button type="submit" disabled={hazardBusy} className="text-xs px-3 py-1.5">{hazardBusy ? 'Guardando…' : editHazardId ? 'Guardar cambios' : 'Registrar peligro'}</Button>
+            <Button type="submit" disabled={hazardBusy} className="text-xs px-3 py-1.5">{hazardBusy ? 'Guardando…' : editHazardId ? 'Guardar cambios' : isManager ? 'Registrar peligro' : 'Enviar propuesta'}</Button>
             <Button type="button" variant="secondary" onClick={closeHazardForm} className="text-xs px-3 py-1.5">Cancelar</Button>
           </div>
         </form>
@@ -1435,6 +1461,7 @@ export default function RiesgosPage() {
                 onNewControl={(hazardId) => { setPresetHazardId(hazardId); setShowControlForm(true); }}
                 onEditHazard={startEditHazard}
                 onDeleteHazard={handleDeleteHazard}
+                onReviewHazard={handleReviewHazard}
               />
             ))}
           </div>

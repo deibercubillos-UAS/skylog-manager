@@ -45,6 +45,12 @@ export async function PATCH(request, { params }) {
   }
   if (has('source')) updates.source = String(body.source || '').trim() || 'observacion';
   if (has('missionType')) updates.mission_type = String(body.missionType || '').trim() || null;
+  // Revisión de un peligro propuesto por un piloto: el gestor lo acepta o lo rechaza.
+  if (has('status')) {
+    const s = String(body.status || '').trim();
+    if (!['aceptado', 'propuesto', 'rechazado'].includes(s)) return Response.json({ error: 'Estado inválido' }, { status: 400 });
+    updates.status = s;
+  }
   if (Object.keys(updates).length === 0) return Response.json({ error: 'No hay cambios para guardar' }, { status: 400 });
 
   const admin = createAdminClient();

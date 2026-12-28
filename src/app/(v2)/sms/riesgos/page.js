@@ -652,8 +652,6 @@ function HazardCard({ hazard, matrix, approvalRules, isManager, canApproveAs, ba
     onChanged();
   }
 
-  const acceptedPerson = roster.find((p) => p.person_id === latest?.accepted_by || p.id === latest?.accepted_by);
-
   return (
     <div className="bg-white rounded-2xl border border-navy-100 overflow-hidden">
       {/* Identificación */}
@@ -685,14 +683,6 @@ function HazardCard({ hazard, matrix, approvalRules, isManager, canApproveAs, ba
               <button type="button" onClick={() => onReviewHazard(hazard, 'aceptado')} className="text-[10px] font-bold rounded-full px-2 py-0.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100">Aceptar</button>
               <button type="button" onClick={() => onReviewHazard(hazard, 'rechazado')} className="text-[10px] font-bold rounded-full px-2 py-0.5 bg-red-50 text-red-600 hover:bg-red-100">Rechazar</button>
             </>
-          )}
-          {latest && (
-            <span className={`text-[10px] font-semibold rounded-full px-2 py-0.5 ${zoneMeta(effectiveZone).color}`}>{zoneMeta(effectiveZone).label}</span>
-          )}
-          {latest && needsApproval && (
-            <span className={`text-[10px] font-bold rounded-full px-2 py-0.5 ${isAccepted ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
-              {isAccepted ? 'Aceptado' : 'Pend. aprobación'}
-            </span>
           )}
           {isManager && (
             <>

@@ -56,3 +56,70 @@ export function evaluateInternalHazard({ tolerability, probabilityCode, severity
   const residual = resolveInternalToleranceZone(tolerability, residualProbabilityCode, residualSeverityCode);
   return { initialZone: initial.zone, configured: initial.configured && residual.configured, residualZone: residual.zone };
 }
+
+// —— Criterio de aceptación del riesgo (configurable por organización, C3) ——
+// Cada zona exige un aprobador, que la organización define en approval_rules.
+// 'auto' = la zona no requiere una aprobación explícita (típico de Aceptable).
+export const RISK_ZONES = ['aceptable', 'tolerable', 'inaceptable'];
+export const RISK_APPROVERS = ['auto', 'admin', 'jefe_pilotos', 'gerente_sms', 'srb', 'sag'];
+
+// Valor por defecto cuando la organización aún no configuró su regla: la zona
+// Aceptable es automática; Tolerable la aprueba el Gerente SMS; Inaceptable el
+// comité (SRB). Es un punto de partida sensato, no una norma de la autoridad.
+export const DEFAULT_APPROVAL_RULES = Object.freeze({
+  aceptable: 'auto',
+  tolerable: 'gerente_sms',
+  inaceptable: 'srb',
+});
+
+/**
+ * Normaliza la regla de aprobación de una organización: toma los valores
+ * válidos declarados y completa con el valor por defecto las zonas faltantes o
+ * con un aprobador no reconocido. Devuelve siempre las tres zonas.
+ */
+export function normalizeApprovalRules(approvalRules) {
+  const out = {};
+  for (const zone of RISK_ZONES) {
+    const v = approvalRules && approvalRules[zone];
+    out[zone] = RISK_APPROVERS.includes(v) ? v : DEFAULT_APPROVAL_RULES[zone];
+  }
+  return out;
+}
+
+/**
+ * Aprobador exigido por una zona dada, según la regla de la organización.
+ * Devuelve uno de RISK_APPROVERS, o null si la zona no existe/no está evaluada.
+ */
+export function requiredApproverForZone(approvalRules, zone) {
+  if (!zone || !RISK_ZONES.includes(zone)) return null;
+  return normalizeApprovalRules(approvalRules)[zone];
+}
+
+/**
+ * ¿La aceptación de un peligro está completa? Se evalúa sobre su zona
+ * EFECTIVA (la residual si existe, si no la inicial). Si esa zona exige un
+ * aprobador distinto de 'auto', la aceptación solo está completa cuando se
+ * registró quién aceptó (accepted_by) con el rol correcto (accepted_role).
+ *
+ * `assessment`: { initialZone, residualZone, acceptedBy, acceptedRole }.
+ * Devuelve { complete, zone, requiredApprover, needsApproval, reason }.
+ */
+export function isAcceptanceComplete(assessment, approvalRules) {
+  const a = assessment || {};
+  const zone = a.residualZone || a.initialZone || null;
+  if (!zone) {
+    return { complete: false, zone: null, requiredApprover: null, needsApproval: false, reason: 'sin_zona' };
+  }
+  const requiredApprover = requiredApproverForZone(approvalRules, zone);
+  const needsApproval = requiredApprover != null && requiredApprover !== 'auto';
+  if (!needsApproval) {
+    return { complete: true, zone, requiredApprover, needsApproval: false, reason: null };
+  }
+  if (!a.acceptedBy) {
+    return { complete: false, zone, requiredApprover, needsApproval: true, reason: 'falta_aprobacion' };
+  }
+  if (a.acceptedRole && a.acceptedRole !== requiredApprover) {
+    return { complete: false, zone, requiredApprover, needsApproval: true, reason: 'rol_incorrecto' };
+  }
+  return { complete: true, zone, requiredApprover, needsApproval: true, reason: null };
+}

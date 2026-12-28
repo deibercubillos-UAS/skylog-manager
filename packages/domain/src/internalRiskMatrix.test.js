@@ -1,5 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { resolveInternalToleranceZone, validateMatrixCompleteness, evaluateInternalHazard } from './internalRiskMatrix.js';
+import {
+  resolveInternalToleranceZone,
+  validateMatrixCompleteness,
+  evaluateInternalHazard,
+  normalizeApprovalRules,
+  requiredApproverForZone,
+  isAcceptanceComplete,
+  DEFAULT_APPROVAL_RULES,
+} from './internalRiskMatrix.js';
 
 const tolerability = [
   { probabilityCode: 5, severityCode: 'A', zone: 'inaceptable' },
@@ -55,5 +63,71 @@ describe('evaluateInternalHazard', () => {
     expect(result.initialZone).toBe('inaceptable');
     expect(result.residualZone).toBe('aceptable');
     expect(result.configured).toBe(true);
+  });
+});
+
+describe('normalizeApprovalRules', () => {
+  it('completa zonas faltantes con el valor por defecto', () => {
+    expect(normalizeApprovalRules({})).toEqual(DEFAULT_APPROVAL_RULES);
+  });
+
+  it('respeta un aprobador válido declarado por la organización', () => {
+    const r = normalizeApprovalRules({ tolerable: 'jefe_pilotos', inaceptable: 'sag' });
+    expect(r.tolerable).toBe('jefe_pilotos');
+    expect(r.inaceptable).toBe('sag');
+    expect(r.aceptable).toBe('auto');
+  });
+
+  it('descarta un aprobador no reconocido y usa el por defecto', () => {
+    expect(normalizeApprovalRules({ tolerable: 'inventado' }).tolerable).toBe('gerente_sms');
+  });
+});
+
+describe('requiredApproverForZone', () => {
+  it('devuelve el aprobador de la zona', () => {
+    expect(requiredApproverForZone({ inaceptable: 'srb' }, 'inaceptable')).toBe('srb');
+  });
+  it('null si la zona no existe o no está evaluada', () => {
+    expect(requiredApproverForZone({}, null)).toBeNull();
+    expect(requiredApproverForZone({}, 'zona_rara')).toBeNull();
+  });
+});
+
+describe('isAcceptanceComplete', () => {
+  const rules = { aceptable: 'auto', tolerable: 'gerente_sms', inaceptable: 'srb' };
+
+  it('sin zona evaluada no está completa', () => {
+    expect(isAcceptanceComplete({}, rules).reason).toBe('sin_zona');
+  });
+
+  it('una zona automática (aceptable) queda completa sin aprobación', () => {
+    const r = isAcceptanceComplete({ initialZone: 'aceptable' }, rules);
+    expect(r.complete).toBe(true);
+    expect(r.needsApproval).toBe(false);
+  });
+
+  it('evalúa la zona residual, no la inicial', () => {
+    const r = isAcceptanceComplete({ initialZone: 'inaceptable', residualZone: 'aceptable' }, rules);
+    expect(r.zone).toBe('aceptable');
+    expect(r.complete).toBe(true);
+  });
+
+  it('una zona que exige aprobación sin aprobador registrado no está completa', () => {
+    const r = isAcceptanceComplete({ residualZone: 'inaceptable' }, rules);
+    expect(r.complete).toBe(false);
+    expect(r.needsApproval).toBe(true);
+    expect(r.requiredApprover).toBe('srb');
+    expect(r.reason).toBe('falta_aprobacion');
+  });
+
+  it('completa cuando el aprobador registrado coincide con el rol exigido', () => {
+    const r = isAcceptanceComplete({ residualZone: 'tolerable', acceptedBy: 'p1', acceptedRole: 'gerente_sms' }, rules);
+    expect(r.complete).toBe(true);
+  });
+
+  it('rechaza si el rol que aprobó no es el exigido', () => {
+    const r = isAcceptanceComplete({ residualZone: 'inaceptable', acceptedBy: 'p1', acceptedRole: 'gerente_sms' }, rules);
+    expect(r.complete).toBe(false);
+    expect(r.reason).toBe('rol_incorrecto');
   });
 });

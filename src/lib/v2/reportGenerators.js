@@ -1227,6 +1227,7 @@ export async function generateHazardRiskPdf(hazards, { controls = [], matrix = n
   // del peligro y su descripción se combinan (rowSpan) sobre sus controles, de modo
   // que el peligro aparece una sola vez y sus controles se leen por separado.
   const body = [];
+  let controlNo = 0; // contador continuo: 1., 2., 3. en todo el documento
   hz.forEach((h, idx) => {
     const myControls = controls.filter((c) => c.hazard_id === h.id);
     const n = Math.max(myControls.length, 1);
@@ -1237,7 +1238,8 @@ export async function generateHazardRiskPdf(hazards, { controls = [], matrix = n
       return;
     }
     myControls.forEach((c, i) => {
-      const controlCell = { content: `${i + 1}. ${c.description}`, styles: { halign: 'left' } };
+      controlNo += 1;
+      const controlCell = { content: `${controlNo}. ${c.description}`, styles: { halign: 'left' } };
       body.push(i === 0 ? [numCell, hazardCell, controlCell] : [controlCell]);
     });
   });

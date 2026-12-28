@@ -161,6 +161,50 @@ export async function PATCH(request) {
   return Response.json({ indicator: data });
 }
 
+export async function DELETE(request) {
+  const supabase = await createClientSSR();
+  const user = await getAuthUser(supabase);
+  if (!user) return Response.json({ error: 'No autenticado' }, { status: 401 });
+
+  const { searchParams } = new URL(request.url);
+  const body = await request.json().catch(() => ({}));
+  const indicatorId = body.indicatorId || searchParams.get('indicatorId');
+  const organizationId = body.organizationId || searchParams.get('organizationId');
+  if (!indicatorId || !organizationId) return Response.json({ error: 'indicatorId y organizationId son requeridos' }, { status: 400 });
+
+  const { error: resolveError, personId, memberships } = await resolveCurrentPerson(supabase, user.id);
+  if (resolveError) return Response.json({ error: 'No se pudo resolver la persona' }, { status: 500 });
+  if (!personId) return Response.json({ error: 'Esta cuenta no tiene un registro de Persona vinculado todavía' }, { status: 404 });
+  if (!membershipsCanEdit(memberships, organizationId, 'R2')) {
+    return Response.json({ error: 'Solo un gestor puede eliminar indicadores' }, { status: 403 });
+  }
+
+  // Cargar el indicador para confirmar la organización y su alcance.
+  const { data: current, error: loadError } = await supabase
+    .from('safety_indicators')
+    .select('id, organization_id, is_official')
+    .eq('id', indicatorId)
+    .eq('organization_id', organizationId)
+    .single();
+  if (loadError || !current) return Response.json({ error: 'Indicador no encontrado' }, { status: 404 });
+
+  // Los SPI oficiales (taxonomía MAUT-1.0-22-005) son del catálogo; no se eliminan.
+  if (current.is_official) {
+    return Response.json({ error: 'Un indicador oficial (SPI) no se puede eliminar; es parte del catálogo de la Aerocivil' }, { status: 400 });
+  }
+
+  // Borra el KPI y, en cascada, sus avances mensuales, planes de acción y
+  // vínculos con objetivos (FK on delete cascade).
+  const { error } = await supabase
+    .from('safety_indicators')
+    .delete()
+    .eq('id', indicatorId)
+    .eq('organization_id', organizationId)
+    .eq('is_official', false);
+  if (error) return dbError(error, 'sms/indicators');
+  return Response.json({ ok: true });
+}
+
 export async function GET(request) {
   const supabase = await createClientSSR();
   const user = await getAuthUser(supabase);

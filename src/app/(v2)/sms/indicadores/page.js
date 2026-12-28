@@ -63,6 +63,8 @@ function IndicatorDetail({ indicator, organizationId, isManager, onUpdated }) {
   });
   const [editBusy, setEditBusy] = useState(false);
   const [editError, setEditError] = useState(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const [monthly, setMonthly] = useState([]);
   const [monthlyForm, setMonthlyForm] = useState({ year: CURRENT_YEAR, month: CURRENT_MONTH, events: '', denominator: '' });
@@ -132,6 +134,27 @@ function IndicatorDetail({ indicator, organizationId, isManager, onUpdated }) {
       setEditError(e.message);
     } finally {
       setEditBusy(false);
+    }
+  }
+
+  async function handleDelete() {
+    setDeleteBusy(true);
+    setEditError(null);
+    try {
+      const res = await fetch('/api/sms/indicators', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ indicatorId: indicator.id, organizationId }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Error eliminando el KPI');
+      setConfirmDelete(false);
+      setEditOpen(false);
+      if (onUpdated) await onUpdated();
+    } catch (e) {
+      setEditError(e.message);
+    } finally {
+      setDeleteBusy(false);
     }
   }
 
@@ -350,6 +373,45 @@ function IndicatorDetail({ indicator, organizationId, isManager, onUpdated }) {
                 </p>
               )}
               {editError && <p className="text-xs text-red-600">{editError}</p>}
+
+              {!indicator.is_official && (
+                <div className="mt-1 pt-2.5 border-t border-navy-100">
+                  {!confirmDelete ? (
+                    <button
+                      type="button"
+                      onClick={() => { setEditError(null); setConfirmDelete(true); }}
+                      className="flex items-center gap-1 text-xs font-semibold text-red-600 hover:text-red-700"
+                    >
+                      <span className="material-symbols-outlined text-[15px]">delete</span>
+                      Eliminar este KPI
+                    </button>
+                  ) : (
+                    <div className="rounded-lg bg-red-50 border border-red-200 p-2.5 space-y-2">
+                      <p className="text-[11px] text-red-700">
+                        Se eliminará <strong>{indicator.name}</strong> junto con sus avances mensuales, planes de acción y el vínculo con cualquier objetivo. Esta acción no se puede deshacer.
+                      </p>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={handleDelete}
+                          disabled={deleteBusy}
+                          className="text-xs font-semibold text-white bg-red-600 hover:bg-red-700 rounded-md px-3 py-1.5 disabled:opacity-60"
+                        >
+                          {deleteBusy ? 'Eliminando…' : 'Sí, eliminar'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDelete(false)}
+                          disabled={deleteBusy}
+                          className="text-xs font-semibold text-navy-600 hover:text-navy-800"
+                        >
+                          Cancelar
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </form>
           )}
         </div>

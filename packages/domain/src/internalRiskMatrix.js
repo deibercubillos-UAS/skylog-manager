@@ -123,3 +123,26 @@ export function isAcceptanceComplete(assessment, approvalRules) {
   }
   return { complete: true, zone, requiredApprover, needsApproval: true, reason: null };
 }
+
+/**
+ * ¿Una persona puede aprobar el riesgo en la capacidad que exige la zona?
+ * - approver de rol ('admin'|'jefe_pilotos'|'gerente_sms'): su rol debe
+ *   coincidir; el Gerente General ('admin') puede aprobar cualquier capacidad
+ *   de rol por ser la máxima autoridad de la organización.
+ * - approver de comité ('srb'|'sag'): lo registra quien participa en ese comité
+ *   (gestores y Jefe de Pilotos por rol, o integrante del comité).
+ * `auto` no se aprueba manualmente.
+ * `actor`: { role, committees }.
+ */
+export function canApproveRisk(approver, actor) {
+  const role = actor && actor.role;
+  const committees = (actor && actor.committees) || [];
+  if (!approver || approver === 'auto') return false;
+  if (approver === 'srb' || approver === 'sag') {
+    if (['admin', 'superadmin', 'gerente_sms', 'jefe_pilotos'].includes(role)) return true;
+    return Array.isArray(committees) && committees.includes(approver);
+  }
+  if (!RISK_APPROVERS.includes(approver)) return false;
+  if (role === 'admin' || role === 'superadmin') return true;
+  return role === approver;
+}

@@ -6,6 +6,7 @@ import {
   normalizeApprovalRules,
   requiredApproverForZone,
   isAcceptanceComplete,
+  canApproveRisk,
   DEFAULT_APPROVAL_RULES,
 } from './internalRiskMatrix.js';
 
@@ -129,5 +130,26 @@ describe('isAcceptanceComplete', () => {
     const r = isAcceptanceComplete({ residualZone: 'inaceptable', acceptedBy: 'p1', acceptedRole: 'gerente_sms' }, rules);
     expect(r.complete).toBe(false);
     expect(r.reason).toBe('rol_incorrecto');
+  });
+});
+
+describe('canApproveRisk', () => {
+  it('auto no se aprueba manualmente', () => {
+    expect(canApproveRisk('auto', { role: 'admin' })).toBe(false);
+  });
+  it('rol exacto aprueba su capacidad', () => {
+    expect(canApproveRisk('gerente_sms', { role: 'gerente_sms' })).toBe(true);
+    expect(canApproveRisk('gerente_sms', { role: 'piloto' })).toBe(false);
+  });
+  it('el Gerente General (admin) aprueba cualquier capacidad de rol', () => {
+    expect(canApproveRisk('jefe_pilotos', { role: 'admin' })).toBe(true);
+  });
+  it('comité: gestores y jefe de pilotos por rol', () => {
+    expect(canApproveRisk('srb', { role: 'gerente_sms' })).toBe(true);
+    expect(canApproveRisk('sag', { role: 'jefe_pilotos' })).toBe(true);
+  });
+  it('comité: integrante solo si pertenece a ese comité', () => {
+    expect(canApproveRisk('srb', { role: 'piloto', committees: ['srb'] })).toBe(true);
+    expect(canApproveRisk('srb', { role: 'piloto', committees: ['sag'] })).toBe(false);
   });
 });

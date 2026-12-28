@@ -3,7 +3,7 @@
 // configuran; cualquier miembro lee (transparencia del SMS).
 import { createClientSSR } from '@/lib/supabaseServer';
 import { resolveCurrentPerson } from '@/lib/v2/duty';
-import { validateMatrixCompleteness } from '@skylog/domain';
+import { validateMatrixCompleteness, normalizeApprovalRules } from '@skylog/domain';
 import { membershipsCanEdit } from '@/lib/v2/permissions';
 import { getAuthUser } from '@/lib/v2/authUser';
 import { dbError } from '@/lib/v2/apiErrors';
@@ -32,10 +32,13 @@ export async function POST(request) {
   if (!user) return Response.json({ error: 'No autenticado' }, { status: 401 });
 
   const body = await request.json().catch(() => ({}));
-  const { organizationId, probabilityLevels, severityLevels, tolerability } = body;
+  const { organizationId, probabilityLevels, severityLevels, tolerability, approvalRules } = body;
   if (!organizationId || !Array.isArray(probabilityLevels) || !Array.isArray(severityLevels) || !Array.isArray(tolerability)) {
     return Response.json({ error: 'organizationId, probabilityLevels, severityLevels y tolerability (arrays) son requeridos' }, { status: 400 });
   }
+  // La regla de aprobación por zona es opcional; se normaliza (zonas faltantes
+  // o aprobadores no reconocidos caen al valor por defecto del dominio).
+  const normalizedApprovalRules = normalizeApprovalRules(approvalRules || {});
 
   const { error: resolveError, personId, memberships } = await resolveCurrentPerson(supabase, user.id);
   if (resolveError) return Response.json({ error: 'No se pudo resolver la persona' }, { status: 500 });
@@ -49,7 +52,7 @@ export async function POST(request) {
   const { data, error } = await supabase
     .from('risk_matrices')
     .upsert(
-      { organization_id: organizationId, probability_levels: probabilityLevels, severity_levels: severityLevels, tolerability, updated_by: personId, updated_at: new Date().toISOString() },
+      { organization_id: organizationId, probability_levels: probabilityLevels, severity_levels: severityLevels, tolerability, approval_rules: normalizedApprovalRules, updated_by: personId, updated_at: new Date().toISOString() },
       { onConflict: 'organization_id' }
     )
     .select()

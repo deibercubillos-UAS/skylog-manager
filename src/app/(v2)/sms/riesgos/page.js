@@ -29,6 +29,7 @@ import {
   canApproveRisk,
 } from '@skylog/domain';
 import { fetchDutyContext, pickOrganizationId } from '@/lib/v2/dutyContextClient';
+import { generateHazardRiskPdf } from '@/lib/v2/reportGenerators';
 
 const ZONES = Object.entries(ZONE_STYLES).map(([value, s]) => ({ value, label: s.label, color: s.soft }));
 const RISK_ZONE_LIST = ['aceptable', 'tolerable', 'inaceptable'];
@@ -1158,6 +1159,7 @@ export default function RiesgosPage() {
   const [hazardForm, setHazardForm] = useState({ description: '', source: '', missionType: '' });
   const [hazardBusy, setHazardBusy] = useState(false);
   const [hazardError, setHazardError] = useState(null);
+  const [pdfBusy, setPdfBusy] = useState(false);
 
   const currentOrg = context?.organizations?.find((o) => o.id === organizationId);
   const isManager = currentOrg?.permissions?.['P2'] === 'edit';
@@ -1201,6 +1203,27 @@ export default function RiesgosPage() {
     loadControls(id);
     loadIndicators(id);
   }, [organizationId, loadHazards, loadControls, loadIndicators]);
+
+  async function handleDownloadPdf() {
+    setPdfBusy(true);
+    setError(null);
+    try {
+      await generateHazardRiskPdf(hazards, {
+        controls,
+        indicators,
+        roster,
+        approvalRules,
+        orgName: currentOrg?.name,
+        logoUrl: currentOrg?.logoUrl,
+        nit: currentOrg?.nit,
+        format: { code: 'SMS-RIE', version: '1.0' },
+      });
+    } catch (e) {
+      setError(e.message || 'No se pudo generar el PDF');
+    } finally {
+      setPdfBusy(false);
+    }
+  }
 
   useEffect(() => {
     (async () => {
@@ -1316,20 +1339,28 @@ export default function RiesgosPage() {
         title="Gestión del riesgo"
         description="Cada peligro con su evaluación contra la matriz, sus controles y evidencia, el criterio de aceptación (quién aprueba cada zona) y el KPI que lo mide."
         cta={
-          isManager && (
-            <div className="flex flex-wrap gap-2">
-              <Button variant="secondary" onClick={() => (showHazardForm && !editHazardId ? closeHazardForm() : startNewHazard())}>
-                <span className="material-symbols-outlined text-base align-middle mr-1">report_problem</span>
-                Nuevo peligro
+          <div className="flex flex-wrap gap-2">
+            {hazards.length > 0 && (
+              <Button variant="secondary" onClick={handleDownloadPdf} disabled={pdfBusy}>
+                <span className="material-symbols-outlined text-base align-middle mr-1">download</span>
+                {pdfBusy ? 'Generando…' : 'Descargar PDF'}
               </Button>
-              {hazards.length > 0 && (
-                <Button onClick={() => { setPresetHazardId(''); setShowControlForm(true); }}>
-                  <span className="material-symbols-outlined text-base align-middle mr-1">add</span>
-                  Nuevo control
+            )}
+            {isManager && (
+              <>
+                <Button variant="secondary" onClick={() => (showHazardForm && !editHazardId ? closeHazardForm() : startNewHazard())}>
+                  <span className="material-symbols-outlined text-base align-middle mr-1">report_problem</span>
+                  Nuevo peligro
                 </Button>
-              )}
-            </div>
-          )
+                {hazards.length > 0 && (
+                  <Button onClick={() => { setPresetHazardId(''); setShowControlForm(true); }}>
+                    <span className="material-symbols-outlined text-base align-middle mr-1">add</span>
+                    Nuevo control
+                  </Button>
+                )}
+              </>
+            )}
+          </div>
         }
       />
 

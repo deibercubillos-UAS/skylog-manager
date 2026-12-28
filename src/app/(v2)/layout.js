@@ -70,8 +70,7 @@ const NAV_LINKS = [
   // Gobernanza se eliminó (2026-11-27): la política y la designación del GSO
   // viven ahora en «Objetivos SMS» (pestañas Políticas y Gerente SMS).
   { name: 'Objetivos SMS', icon: 'flag', href: '/sms/objetivos', group: 'SMS', perm: 'O1' },
-  { name: 'Matriz de peligros', icon: 'shield', href: '/sms/matriz-peligros', group: 'SMS', perm: 'P1' },
-  { name: 'Tarjeta de riesgo', icon: 'warning', href: '/sms/riesgos', group: 'SMS', perm: 'P1' },
+  { name: 'Gestión del riesgo', icon: 'warning', href: '/sms/riesgos', group: 'SMS', perm: 'P1' },
   { name: 'Gestión del cambio', icon: 'published_with_changes', href: '/sms/cambios', group: 'SMS', perm: 'Q1' },
   { name: 'Indicadores (SPI/KPI)', icon: 'monitoring', href: '/sms/indicadores', group: 'SMS', perm: 'R1' },
   { name: 'Mejora Continua', icon: 'fact_check', href: '/sms/mejora-continua', group: 'SMS', perm: 'S1' },

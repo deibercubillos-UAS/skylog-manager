@@ -49,10 +49,11 @@ const denominatorLabel = (ind) =>
     : `Denominador (${DENOMINATOR_UNIT_LABELS[ind.denominator_unit] || 'horas de vuelo'})`;
 const needsDenominator = (ind) => ind.measurement_type === 'rate_other' || ind.measurement_type === 'percentage';
 
-function IndicatorDetail({ indicator, organizationId, isManager, onUpdated }) {
+function IndicatorDetail({ indicator, organizationId, isManager, hazards = [], onUpdated }) {
   const [editOpen, setEditOpen] = useState(false);
   const [editForm, setEditForm] = useState({
     name: indicator.name,
+    hazardId: indicator.hazard_id || '',
     measurementType: indicator.measurement_type || 'rate_cycles',
     denominatorUnit: indicator.denominator_unit || 'horas_vuelo',
     targetType: indicator.target_type || (isRate(indicator.measurement_type || 'rate_cycles') ? 'improvement' : 'fixed'),
@@ -120,6 +121,7 @@ function IndicatorDetail({ indicator, organizationId, isManager, onUpdated }) {
       };
       if (!indicator.is_official) {
         payload.name = editForm.name;
+        payload.hazardId = editForm.hazardId || null;
       }
       const res = await fetch('/api/sms/indicators', {
         method: 'PATCH',
@@ -243,6 +245,7 @@ function IndicatorDetail({ indicator, organizationId, isManager, onUpdated }) {
                 setEditError(null);
                 setEditForm({
                   name: indicator.name,
+                  hazardId: indicator.hazard_id || '',
                   measurementType: indicator.measurement_type || 'rate_cycles',
                   denominatorUnit: indicator.denominator_unit || 'horas_vuelo',
                   targetType: indicator.target_type || (isRate(indicator.measurement_type || 'rate_cycles') ? 'improvement' : 'fixed'),
@@ -348,6 +351,20 @@ function IndicatorDetail({ indicator, organizationId, isManager, onUpdated }) {
                       <option value="lower_better">Menos es mejor (≤ meta)</option>
                     </Field>
                   </>
+                )}
+                {!indicator.is_official && (
+                  <Field
+                    as="select"
+                    label="Peligro que mide (opcional)"
+                    value={editForm.hazardId}
+                    onChange={(e) => setEditForm((f) => ({ ...f, hazardId: e.target.value }))}
+                    className="w-64"
+                  >
+                    <option value="">— Ninguno —</option>
+                    {hazards.map((h) => (
+                      <option key={h.id} value={h.id}>{h.description.length > 60 ? `${h.description.slice(0, 60)}…` : h.description}</option>
+                    ))}
+                  </Field>
                 )}
                 <label className="flex items-center gap-1.5 text-xs font-semibold text-navy-600 mb-3">
                   <input
@@ -606,7 +623,9 @@ export default function IndicadoresPage() {
     targetValue: '',
     targetDirection: 'higher_better',
     expectedImprovementPct: '',
+    hazardId: '',
   });
+  const [hazards, setHazards] = useState([]);
   const [newBusy, setNewBusy] = useState(false);
   const [newError, setNewError] = useState(null);
   const [expandedId, setExpandedId] = useState(null);
@@ -656,11 +675,19 @@ export default function IndicadoresPage() {
     })();
   }, []);
 
+  const loadHazards = useCallback(async (orgId) => {
+    if (!orgId) return;
+    const res = await fetch(`/api/sms/hazards?organizationId=${orgId}`);
+    const data = await res.json();
+    if (res.ok) setHazards(data.hazards || []);
+  }, []);
+
   useEffect(() => {
     if (!organizationId) return;
     loadIndicators(organizationId);
     loadCycles(organizationId);
-  }, [organizationId, loadIndicators, loadCycles]);
+    loadHazards(organizationId);
+  }, [organizationId, loadIndicators, loadCycles, loadHazards]);
 
   async function handleSeed() {
     setSeedBusy(true);
@@ -713,11 +740,12 @@ export default function IndicadoresPage() {
           targetValue: newIndicator.targetValue === '' ? null : Number(newIndicator.targetValue),
           targetDirection: newIndicator.targetDirection,
           expectedImprovementPct: newIndicator.expectedImprovementPct ? Number(newIndicator.expectedImprovementPct) : null,
+          hazardId: newIndicator.hazardId || null,
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Error creando el indicador');
-      setNewIndicator({ name: '', measurementType: 'count', denominatorUnit: 'horas_vuelo', targetType: 'fixed', targetValue: '', targetDirection: 'higher_better', expectedImprovementPct: '' });
+      setNewIndicator({ name: '', measurementType: 'count', denominatorUnit: 'horas_vuelo', targetType: 'fixed', targetValue: '', targetDirection: 'higher_better', expectedImprovementPct: '', hazardId: '' });
       await loadIndicators(organizationId);
     } catch (e) {
       setNewError(e.message);
@@ -939,7 +967,7 @@ export default function IndicadoresPage() {
                     </button>
                     {expanded && (
                       <div className="px-3.5 pb-3.5">
-                        <IndicatorDetail indicator={ind} organizationId={organizationId} isManager={isManager} onUpdated={() => loadIndicators(organizationId)} />
+                        <IndicatorDetail indicator={ind} organizationId={organizationId} isManager={isManager} hazards={hazards} onUpdated={() => loadIndicators(organizationId)} />
                       </div>
                     )}
                   </div>
@@ -1034,10 +1062,23 @@ export default function IndicadoresPage() {
                     </Field>
                   </>
                 )}
+                <Field
+                  as="select"
+                  label="Peligro que mide (opcional)"
+                  value={newIndicator.hazardId}
+                  onChange={(e) => setNewIndicator((f) => ({ ...f, hazardId: e.target.value }))}
+                  className="w-64"
+                >
+                  <option value="">— Ninguno —</option>
+                  {hazards.map((h) => (
+                    <option key={h.id} value={h.id}>{h.description.length > 60 ? `${h.description.slice(0, 60)}…` : h.description}</option>
+                  ))}
+                </Field>
                 <Button type="submit" disabled={newBusy || !newIndicator.name.trim()} className="mb-3 text-xs px-3 py-1.5">
                   {newBusy ? 'Creando…' : 'Agregar KPI'}
                 </Button>
               </div>
+              <p className="text-[11px] text-navy-400">Si enlazas el KPI a un peligro, aparecerá en su tarjeta dentro de <a className="underline" href="/sms/riesgos">Gestión del riesgo</a>.</p>
             </form>
           )}
           {newError && <p className="text-xs text-red-600 mt-1">{newError}</p>}

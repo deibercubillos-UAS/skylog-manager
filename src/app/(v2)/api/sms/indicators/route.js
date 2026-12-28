@@ -14,7 +14,7 @@ export async function POST(request) {
   if (!user) return Response.json({ error: 'No autenticado' }, { status: 401 });
 
   const body = await request.json().catch(() => ({}));
-  const { organizationId, name, expectedImprovementPct, measurementType, denominatorUnit, targetType, targetValue, targetDirection } = body;
+  const { organizationId, name, expectedImprovementPct, measurementType, denominatorUnit, targetType, targetValue, targetDirection, hazardId } = body;
   if (!organizationId || !name) return Response.json({ error: 'organizationId y name son requeridos' }, { status: 400 });
 
   const { error: resolveError, personId, memberships } = await resolveCurrentPerson(supabase, user.id);
@@ -30,6 +30,14 @@ export async function POST(request) {
   const fields = normalizeMeasurement({ measurementType, denominatorUnit, targetType, targetValue, targetDirection, expectedImprovementPct });
   if (fields.error) return Response.json({ error: fields.error }, { status: 400 });
 
+  // Peligro que mide el KPI (opcional). Si viene, debe ser de la misma organización.
+  let hazardIdValue = null;
+  if (hazardId) {
+    const { data: hz } = await supabase.from('hazards').select('id').eq('id', hazardId).eq('organization_id', organizationId).maybeSingle();
+    if (!hz) return Response.json({ error: 'El peligro indicado no existe en esta organización' }, { status: 400 });
+    hazardIdValue = hazardId;
+  }
+
   // Un KPI (indicador propio) se vincula a los OBJETIVOS (sección Objetivos), no a peligros.
   // (Los SPI oficiales se siembran por /seed-official y no pasan por aquí.)
   const { data, error } = await supabase
@@ -39,6 +47,7 @@ export async function POST(request) {
       name,
       is_official: false,
       created_by: personId,
+      hazard_id: hazardIdValue,
       ...fields.values,
     })
     .select()
@@ -147,6 +156,17 @@ export async function PATCH(request) {
   }
 
   if (has('active')) updates.active = !!body.active;
+
+  // Peligro que mide el KPI (solo propios; opcional, '' o null lo desvincula).
+  if (has('hazardId') && !current.is_official) {
+    if (!body.hazardId) {
+      updates.hazard_id = null;
+    } else {
+      const { data: hz } = await supabase.from('hazards').select('id').eq('id', body.hazardId).eq('organization_id', organizationId).maybeSingle();
+      if (!hz) return Response.json({ error: 'El peligro indicado no existe en esta organización' }, { status: 400 });
+      updates.hazard_id = body.hazardId;
+    }
+  }
 
   if (Object.keys(updates).length === 0) return Response.json({ error: 'No hay cambios para guardar' }, { status: 400 });
 

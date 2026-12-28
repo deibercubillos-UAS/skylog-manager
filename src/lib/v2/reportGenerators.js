@@ -1226,8 +1226,10 @@ export async function generateHazardRiskPdf(hazards, { controls = [], matrix = n
   // Una fila por CONTROL para que cada uno quede en su propia casilla. El número
   // del peligro y su descripción se combinan (rowSpan) sobre sus controles, de modo
   // que el peligro aparece una sola vez y sus controles se leen por separado.
+  // Quita un número ya escrito al principio de la descripción ("3. ", "1.1) ", …)
+  // para no duplicarlo con la numeración que agrega el PDF.
+  const stripLeadingNumber = (s) => String(s || '').replace(/^\s*\d+(\.\d+)*[.)]\s+/, '').trim();
   const body = [];
-  let controlNo = 0; // contador continuo: 1., 2., 3. en todo el documento
   hz.forEach((h, idx) => {
     const myControls = controls.filter((c) => c.hazard_id === h.id);
     const n = Math.max(myControls.length, 1);
@@ -1237,9 +1239,9 @@ export async function generateHazardRiskPdf(hazards, { controls = [], matrix = n
       body.push([numCell, hazardCell, { content: 'Sin controles registrados', styles: { halign: 'left', textColor: [150, 150, 150] } }]);
       return;
     }
+    // Numeración consecutiva dentro del peligro; reinicia a 1 en cada peligro.
     myControls.forEach((c, i) => {
-      controlNo += 1;
-      const controlCell = { content: `${controlNo}. ${c.description}`, styles: { halign: 'left' } };
+      const controlCell = { content: `${i + 1}. ${stripLeadingNumber(c.description)}`, styles: { halign: 'left' } };
       body.push(i === 0 ? [numCell, hazardCell, controlCell] : [controlCell]);
     });
   });

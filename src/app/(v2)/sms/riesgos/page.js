@@ -1016,6 +1016,7 @@ export default function RiesgosPage() {
   const [hazardBusy, setHazardBusy] = useState(false);
   const [hazardError, setHazardError] = useState(null);
   const [pdfBusy, setPdfBusy] = useState(false);
+  const [formatCode, setFormatCode] = useState('');
 
   const currentOrg = context?.organizations?.find((o) => o.id === organizationId);
   const isManager = currentOrg?.permissions?.['P2'] === 'edit';
@@ -1073,7 +1074,7 @@ export default function RiesgosPage() {
         orgName: currentOrg?.name,
         logoUrl: currentOrg?.logoUrl,
         nit: currentOrg?.nit,
-        format: { code: 'SMS-RIE', version: '1.0' },
+        format: formatCode.trim() ? { code: formatCode.trim(), version: '1.0' } : null,
       });
     } catch (e) {
       setError(e.message || 'No se pudo generar el PDF');
@@ -1213,10 +1214,20 @@ export default function RiesgosPage() {
         cta={
           <div className="flex flex-wrap gap-2">
             {hazards.length > 0 && (
-              <Button variant="secondary" onClick={handleDownloadPdf} disabled={pdfBusy}>
-                <span className="material-symbols-outlined text-base align-middle mr-1">download</span>
-                {pdfBusy ? 'Generando…' : 'Descargar PDF'}
-              </Button>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={formatCode}
+                  onChange={(e) => setFormatCode(e.target.value)}
+                  placeholder="Código del formato (opcional)"
+                  className="text-sm border border-navy-200 rounded-xl px-3 py-2 w-56 placeholder:text-navy-300 focus:outline-none focus:ring-2 focus:ring-primary-300"
+                  title="Si lo dejas en blanco, el PDF sale sin código ni versión"
+                />
+                <Button variant="secondary" onClick={handleDownloadPdf} disabled={pdfBusy}>
+                  <span className="material-symbols-outlined text-base align-middle mr-1">download</span>
+                  {pdfBusy ? 'Generando…' : 'Descargar PDF'}
+                </Button>
+              </div>
             )}
             <Button variant="secondary" onClick={() => (showHazardForm && !editHazardId ? closeHazardForm() : startNewHazard())}>
               <span className="material-symbols-outlined text-base align-middle mr-1">report_problem</span>

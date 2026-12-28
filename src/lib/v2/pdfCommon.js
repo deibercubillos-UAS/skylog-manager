@@ -116,17 +116,21 @@ export function drawReportHeader(doc, { logo, orgName, title, subtitle, format }
 
   doc.setFontSize(6.5);
   doc.setFont('helvetica', 'normal');
-  const version = format?.version || '1.0';
   if (format?.code) {
+    // Código + versión + fecha
     doc.line(160, 17.3, 200, 17.3);
     doc.line(160, 24.6, 200, 24.6);
     doc.text(`CÓDIGO: ${format.code}`, 162, 14.4);
-    doc.text(`VERSIÓN: ${version}`, 162, 21.7);
+    doc.text(`VERSIÓN: ${format.version || '1.0'}`, 162, 21.7);
     doc.text(`FECHA: ${reportDate}`, 162, 29);
-  } else {
+  } else if (format?.version) {
+    // Solo versión + fecha (sin código)
     doc.line(160, 21, 200, 21);
-    doc.text(`VERSIÓN: ${version}`, 162, 16.5);
+    doc.text(`VERSIÓN: ${format.version}`, 162, 16.5);
     doc.text(`FECHA: ${reportDate}`, 162, 27);
+  } else {
+    // Sin codificación: solo la fecha
+    doc.text(`FECHA: ${reportDate}`, 162, 22);
   }
   doc.setTextColor(0);
 

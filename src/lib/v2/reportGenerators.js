@@ -1180,9 +1180,60 @@ const APPROVER_LABELS_PDF = {
 };
 const HAZARD_SOURCE_LABELS_PDF = { observacion: 'Observación', reporte: 'Reporte', auditoria: 'Auditoría', investigacion: 'Investigación' };
 
-export async function generateHazardRiskPdf(hazards, { controls = [], indicators = [], roster = [], approvalRules = {}, orgName, logoUrl, nit, format }) {
+// Colores de zona para la rejilla de la matriz (fondo suave + texto legible).
+const ZONE_FILL_PDF = {
+  aceptable: [209, 250, 229],
+  tolerable: [254, 243, 199],
+  inaceptable: [254, 226, 226],
+};
+const ZONE_TEXT_PDF = {
+  aceptable: [6, 95, 70],
+  tolerable: [146, 64, 14],
+  inaceptable: [153, 27, 27],
+};
+const ZONE_SHORT_PDF = { aceptable: 'Aceptable', tolerable: 'Tolerable', inaceptable: 'Inaceptable' };
+
+// Dibuja la gráfica de la matriz de riesgo (probabilidad × gravedad) coloreada
+// por zona. Devuelve la Y final. Si la matriz no está configurada, no dibuja nada.
+function drawRiskMatrixGrid(doc, startY, matrix) {
+  const prob = matrix?.probability_levels || [];
+  const sev = matrix?.severity_levels || [];
+  const tol = matrix?.tolerability || [];
+  if (!prob.length || !sev.length) return startY;
+  const zoneOf = (pCode, sCode) => (tol.find((c) => c.probabilityCode === pCode && c.severityCode === sCode)?.zone) || '';
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9);
+  doc.setTextColor(26, 32, 44);
+  doc.text('MATRIZ DE RIESGO', 10, startY);
+
+  autoTable(doc, {
+    startY: startY + 2,
+    head: [['Prob. \\ Gravedad', ...sev.map((s) => `${s.code} ${s.label || ''}`.trim())]],
+    body: prob.map((p) => [`${p.code} ${p.label || ''}`.trim(), ...sev.map((s) => ZONE_SHORT_PDF[zoneOf(p.code, s.code)] || '—')]),
+    styles: { fontSize: 7, cellPadding: 2, halign: 'center', valign: 'middle', lineColor: [255, 255, 255], lineWidth: 0.6 },
+    headStyles: { ...HEAD_STYLES, halign: 'center' },
+    columnStyles: { 0: { halign: 'left', fontStyle: 'bold', fillColor: [245, 247, 250], textColor: [71, 85, 105] } },
+    margin: { left: 10, right: 10 },
+    didParseCell: (data) => {
+      if (data.section !== 'body' || data.column.index === 0) return;
+      const p = prob[data.row.index];
+      const s = sev[data.column.index - 1];
+      const zone = p && s ? zoneOf(p.code, s.code) : '';
+      if (ZONE_FILL_PDF[zone]) {
+        data.cell.styles.fillColor = ZONE_FILL_PDF[zone];
+        data.cell.styles.textColor = ZONE_TEXT_PDF[zone];
+        data.cell.styles.fontStyle = 'bold';
+      }
+    },
+  });
+  return doc.lastAutoTable.finalY + 8;
+}
+
+export async function generateHazardRiskPdf(hazards, { controls = [], indicators = [], roster = [], approvalRules = {}, matrix = null, orgName, logoUrl, nit, format }) {
   const { doc, startY } = await baseDoc({ orgName, logoUrl, format, org: { nit }, title: 'Gestión del Riesgo', subtitle: 'Peligros identificados y su evaluación' });
   const hz = hazards || [];
+  const tableStartY = drawRiskMatrixGrid(doc, startY, matrix);
 
   const body = hz.map((h) => {
     const assessments = h.risk_assessments || [];
@@ -1215,7 +1266,7 @@ export async function generateHazardRiskPdf(hazards, { controls = [], indicators
   });
 
   autoTable(doc, {
-    startY,
+    startY: tableStartY,
     head: [['PELIGRO', 'ORIGEN', 'ZONA INICIAL', 'ZONA RESIDUAL', 'ACEPTACIÓN', 'CONTROLES', 'KPI QUE LO MIDE']],
     body: body.length ? body : [['Sin peligros registrados todavía', '—', '—', '—', '—', '—', '—']],
     styles: TABLE_STYLES,

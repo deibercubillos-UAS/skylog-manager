@@ -1225,6 +1225,7 @@ export default function RiesgosPage() {
         indicators,
         roster,
         approvalRules,
+        matrix,
         orgName: currentOrg?.name,
         logoUrl: currentOrg?.logoUrl,
         nit: currentOrg?.nit,

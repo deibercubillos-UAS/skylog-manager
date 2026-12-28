@@ -73,7 +73,7 @@ export async function POST(request) {
   if (!user) return Response.json({ error: 'No autenticado' }, { status: 401 });
 
   const body = await request.json().catch(() => ({}));
-  const { missionId, answers, risk } = body;
+  const { missionId, answers, risk, hazardsAcknowledged } = body;
   if (!missionId) return Response.json({ error: 'missionId es requerido' }, { status: 400 });
 
   // La constancia se escribe con service role: sin una llave real el despacho no puede guardarse.
@@ -121,11 +121,20 @@ export async function POST(request) {
     if (!riskResult.ok) return Response.json({ error: riskResult.errors.join(' '), riskErrors: riskResult.errors }, { status: 400 });
   }
 
+  // Revisión obligatoria de los peligros aplicables (Fase D): si la organización
+  // tiene peligros aceptados, el piloto debe confirmar que los revisó antes de
+  // despachar. Se valida en el servidor, no solo en la interfaz.
+  const hasHazards = (ctx.hazards || []).length > 0;
+  if (hasHazards && hazardsAcknowledged !== true) {
+    return Response.json({ error: 'Debes revisar los peligros aplicables y sus controles antes de despachar.' }, { status: 400 });
+  }
+
   const payload = {
     organization_id: ctx.organizationId,
     mission_id: missionId,
     pilot_person_id: ctx.personId,
     gates: ctx.gates,
+    hazards_acknowledged: hasHazards ? true : false,
     risk_evaluated: !!riskResult,
     // En la Tarjeta de riesgo (FRAT) no hay probabilidad×gravedad: solo la zona derivada.
     risk_probability_code: riskResult && !riskViaCard ? risk.probabilityCode : null,

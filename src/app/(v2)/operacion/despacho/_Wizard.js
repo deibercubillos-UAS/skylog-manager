@@ -31,6 +31,7 @@ export default function Wizard({ mission, orgName, nit, logoUrl, onCancel, onDon
   const [stepIndex, setStepIndex] = useState(0);
   const [answers, setAnswers] = useState({});
   const [risk, setRisk] = useState({ probabilityCode: '', severityCode: '', mitigation: '', residualProbabilityCode: '', residualSeverityCode: '' });
+  const [hazardsAck, setHazardsAck] = useState(false);
   const [busy, setBusy] = useState(false);
   const [submitError, setSubmitError] = useState(null);
   const [setupNeeded, setSetupNeeded] = useState(false);
@@ -71,8 +72,9 @@ export default function Wizard({ mission, orgName, nit, logoUrl, onCancel, onDon
     if (isDraftFresh(draft, Date.now())) {
       setAnswers(draft.answers || {});
       if (draft.risk) setRisk(draft.risk);
+      if (draft.hazardsAck) setHazardsAck(true);
       // Si hoy hay una verificación que bloquea, se vuelve al inicio: el estado del servidor manda sobre el borrador.
-      setStepIndex(prep.canDispatch ? Math.min(draft.stepIndex || 0, prep.checklists.length + (prep.riskCard || prep.riskMatrix ? 2 : 1)) : 0);
+      setStepIndex(prep.canDispatch ? Math.min(draft.stepIndex || 0, prep.checklists.length + (prep.riskCard || prep.riskMatrix || prep.hazards?.length ? 2 : 1)) : 0);
       setRestored(Object.keys(draft.answers || {}).length > 0);
     }
     setDraftReady(true);
@@ -80,8 +82,8 @@ export default function Wizard({ mission, orgName, nit, logoUrl, onCancel, onDon
 
   useEffect(() => {
     if (!draftReady) return;
-    writeDraft(mission.id, { answers, risk, stepIndex });
-  }, [draftReady, answers, risk, stepIndex, mission.id]);
+    writeDraft(mission.id, { answers, risk, stepIndex, hazardsAck });
+  }, [draftReady, answers, risk, stepIndex, hazardsAck, mission.id]);
 
   // Un paso por pantalla: verificaciones, cada lista, riesgos (si aplica) y confirmar.
   const steps = useMemo(() => {
@@ -89,7 +91,7 @@ export default function Wizard({ mission, orgName, nit, logoUrl, onCancel, onDon
     return [
       { key: 'gates', label: 'Verificaciones', icon: 'verified' },
       ...prep.checklists.map((list) => ({ key: `list:${list.id}`, kind: 'list', list, label: list.name, icon: list.icon || 'checklist' })),
-      ...(prep.riskCard || prep.riskMatrix ? [{ key: 'risk', label: 'Riesgos', icon: 'warning' }] : []),
+      ...(prep.riskCard || prep.riskMatrix || prep.hazards?.length ? [{ key: 'risk', label: 'Riesgos', icon: 'warning' }] : []),
       { key: 'confirm', label: 'Confirmar', icon: 'rocket_launch' },
     ];
   }, [prep]);
@@ -117,7 +119,12 @@ export default function Wizard({ mission, orgName, nit, logoUrl, onCancel, onDon
     const done = list.steps.filter((_, p) => ['si', 'no', 'na'].includes(given[p]?.value)).length;
     return { done, total: list.steps.length, complete: done === list.steps.length };
   };
-  const stepComplete = !step ? false : step.key === 'gates' ? !!prep.canDispatch : step.kind === 'list' ? listProgress(step.list).complete : step.key === 'risk' ? !!riskState?.ok : true;
+  // El paso de riesgo exige, si aplica, la evaluación (FRAT/matriz) Y la revisión
+  // de los peligros aplicables (Fase D): sin confirmar ambos no se avanza.
+  const riskEvalRequired = !!(prep?.riskCard || prep?.riskMatrix);
+  const hazardsReviewRequired = (prep?.hazards?.length || 0) > 0;
+  const riskStepComplete = (!riskEvalRequired || !!riskState?.ok) && (!hazardsReviewRequired || hazardsAck);
+  const stepComplete = !step ? false : step.key === 'gates' ? !!prep.canDispatch : step.kind === 'list' ? listProgress(step.list).complete : step.key === 'risk' ? riskStepComplete : true;
 
   const setAnswer = (listId, position, patch) =>
     setAnswers((prev) => {
@@ -134,7 +141,7 @@ export default function Wizard({ mission, orgName, nit, logoUrl, onCancel, onDon
       const res = await fetch('/api/despacho', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ missionId: mission.id, answers, risk: prep.riskCard || prep.riskMatrix ? risk : undefined }),
+        body: JSON.stringify({ missionId: mission.id, answers, risk: prep.riskCard || prep.riskMatrix ? risk : undefined, hazardsAcknowledged: prep.hazards?.length ? hazardsAck : undefined }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -226,9 +233,24 @@ export default function Wizard({ mission, orgName, nit, logoUrl, onCancel, onDon
         />
       )}
 
-      {step.key === 'risk' && (prep.riskCard
-        ? <RiskCardStep state={riskState} risk={risk} setRisk={setRisk} checklists={prep.checklists} />
-        : <RiskStep matrix={prep.riskMatrix} risk={risk} setRisk={setRisk} state={riskState} />)}
+      {step.key === 'risk' && (
+        <div className="space-y-5">
+          {prep.riskCard
+            ? <RiskCardStep state={riskState} risk={risk} setRisk={setRisk} checklists={prep.checklists} />
+            : prep.riskMatrix
+              ? <RiskStep matrix={prep.riskMatrix} risk={risk} setRisk={setRisk} state={riskState} />
+              : null}
+          {prep.hazards?.length > 0 && (
+            <HazardsReviewStep
+              hazards={prep.hazards}
+              acknowledged={hazardsAck}
+              onAck={setHazardsAck}
+              organizationId={mission.organization_id}
+              missionZone={prep.mission.zone}
+            />
+          )}
+        </div>
+      )}
 
       {step.key === 'confirm' && <ConfirmStep prep={prep} answers={answers} overall={overall} riskState={riskState} submitError={submitError} setupNeeded={setupNeeded} />}
 
@@ -556,6 +578,96 @@ function RiskCardStep({ state, risk, setRisk, checklists }) {
             <li key={e}>• {e}</li>
           ))}
         </ul>
+      )}
+    </div>
+  );
+}
+
+// Fase D — Revisión obligatoria de los peligros aplicables (los aceptados de la
+// organización) antes de despachar: el piloto ve cada peligro con su zona y sus
+// controles, confirma que los revisó y puede PROPONER uno nuevo si lo reconoce
+// en la zona (queda a revisión del gestor, igual que en Gestión del riesgo).
+function HazardsReviewStep({ hazards, acknowledged, onAck, organizationId, missionZone }) {
+  const [propOpen, setPropOpen] = useState(false);
+  const [desc, setDesc] = useState('');
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [err, setErr] = useState(null);
+
+  async function propose() {
+    if (!desc.trim()) return;
+    setSending(true);
+    setErr(null);
+    try {
+      const res = await fetch('/api/sms/hazards', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ organizationId, description: desc.trim(), source: 'observacion', missionType: missionZone ? `Zona: ${missionZone}` : null }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'No se pudo enviar la propuesta');
+      setSent(true);
+      setDesc('');
+      setPropOpen(false);
+    } catch (e) {
+      setErr(e.message);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <div className="bg-white rounded-2xl border border-navy-100 p-4 space-y-3">
+      <div>
+        <p className="text-sm font-bold text-navy">Peligros aplicables</p>
+        <p className="text-xs text-navy-400">Revisa los peligros identificados y sus controles antes de despachar.</p>
+      </div>
+      <ul className="space-y-2">
+        {hazards.map((h) => (
+          <li key={h.id} className="rounded-xl border border-navy-100 p-3">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-sm font-semibold text-navy leading-snug">{h.description}</p>
+              <span className={`shrink-0 text-[10px] font-semibold rounded-full px-2 py-0.5 ${h.zone ? ZONE_STYLE[h.zone] || 'bg-navy-50 text-navy-500' : 'bg-navy-50 text-navy-400'}`}>
+                {h.zone || 'sin evaluar'}
+              </span>
+            </div>
+            {h.controls.length > 0 ? (
+              <ul className="mt-1.5 space-y-0.5">
+                {h.controls.map((c, i) => (
+                  <li key={i} className="text-[11px] text-navy-500 flex items-center gap-1">
+                    <span className="material-symbols-outlined text-[13px] text-emerald-500">shield</span>
+                    {c.description}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-1 text-[11px] text-navy-300">Sin controles registrados.</p>
+            )}
+          </li>
+        ))}
+      </ul>
+
+      <label className="flex items-start gap-2 text-sm font-semibold text-navy-600 bg-amber-50 rounded-xl px-3 py-2.5 cursor-pointer">
+        <input type="checkbox" checked={acknowledged} onChange={(e) => onAck(e.target.checked)} className="mt-0.5 rounded border-navy-300" />
+        He revisado los peligros aplicables y sus controles para este vuelo.
+      </label>
+
+      {sent && <p className="text-xs text-emerald-700">Propuesta enviada; el gestor SMS la revisará.</p>}
+      {err && <p className="text-xs text-red-600">{err}</p>}
+      {!propOpen ? (
+        <button type="button" onClick={() => { setPropOpen(true); setSent(false); }} className="text-xs font-semibold text-primary underline">
+          ¿Reconoces un peligro nuevo en la zona? Proponlo
+        </button>
+      ) : (
+        <div className="space-y-2">
+          <textarea value={desc} onChange={(e) => setDesc(e.target.value)} rows={2} placeholder="Describe el peligro que reconoces en la zona de vuelo" className="w-full text-sm border border-navy-200 rounded-xl px-3 py-2" />
+          <div className="flex gap-2">
+            <button type="button" disabled={sending || !desc.trim()} onClick={propose} className="text-xs font-bold rounded-lg px-3 py-1.5 bg-primary text-white disabled:opacity-40">
+              {sending ? 'Enviando…' : 'Enviar propuesta'}
+            </button>
+            <button type="button" onClick={() => { setPropOpen(false); setDesc(''); setErr(null); }} className="text-xs font-semibold text-navy-500 px-3 py-1.5">Cancelar</button>
+          </div>
+        </div>
       )}
     </div>
   );

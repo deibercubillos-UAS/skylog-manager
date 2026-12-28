@@ -33,5 +33,6 @@ export async function GET(request) {
     checklists: ctx.checklists,
     riskMatrix: ctx.riskMatrix,
     riskCard: ctx.riskCard,
+    hazards: ctx.hazards,
   });
 }

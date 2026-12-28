@@ -107,6 +107,26 @@ export async function loadDispatchContext(supabase, { userId, missionId, now = n
     riskMatrixReady: riskReady,
   });
 
+  // Peligros aplicables al vuelo: los ACEPTADOS de la organización, con su zona
+  // (de la evaluación más reciente) y sus controles. El piloto los revisa en el
+  // paso de riesgos antes de despachar (Fase D). Mejor esfuerzo: si falla, no se
+  // bloquea el despacho por esto (queda [] y la revisión se omite).
+  const { data: hazardRows } = await supabase
+    .from('hazards')
+    .select('id, description, risk_assessments(initial_zone, residual_zone, created_at), hazard_controls(description, status)')
+    .eq('organization_id', organizationId)
+    .eq('status', 'aceptado')
+    .order('created_at', { ascending: true });
+  const hazards = (hazardRows || []).map((h) => {
+    const a = (h.risk_assessments || []).slice().sort((x, y) => (x.created_at > y.created_at ? 1 : -1)).pop();
+    return {
+      id: h.id,
+      description: h.description,
+      zone: a ? a.residual_zone || a.initial_zone || null : null,
+      controls: (h.hazard_controls || []).map((c) => ({ description: c.description, status: c.status })),
+    };
+  });
+
   return {
     ok: true,
     personId,
@@ -115,6 +135,7 @@ export async function loadDispatchContext(supabase, { userId, missionId, now = n
     checklists: usableChecklists,
     riskMatrix: riskReady ? { probabilityLevels: matrix.probability_levels, severityLevels: matrix.severity_levels, tolerability: matrix.tolerability } : null,
     riskCard,
+    hazards,
     openPeriodType: openPeriod?.type || null,
     ...verdict,
   };

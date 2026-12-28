@@ -69,6 +69,38 @@ async function matchMission(admin, { organizationId, aircraftId, takeoffDayKey, 
   return sameDay.length === 1 ? sameDay[0].id : null;
 }
 
+// GET ?organizationId=&status=pendiente — lista de logs subidos para la pantalla de revisión.
+// La RLS de `dji_sync_imports` filtra la visibilidad (el operador que subió + los gestores de la org).
+export async function GET(request) {
+  const supabase = await createClientSSR();
+  const user = await getAuthUser(supabase);
+  if (!user) return Response.json({ error: 'No autenticado' }, { status: 401 });
+  const { error: resolveError, personId, organizationIds } = await resolveCurrentPerson(supabase, user.id);
+  if (resolveError || !personId) return Response.json({ error: 'No se pudo resolver la persona' }, { status: 500 });
+
+  const { searchParams } = new URL(request.url);
+  const organizationId = searchParams.get('organizationId');
+  if (!organizationId || !organizationIds.includes(organizationId)) {
+    return Response.json({ error: 'organizationId requerido y con membresía activa' }, { status: 400 });
+  }
+  const status = searchParams.get('status') || 'pendiente';
+  if (!['pendiente', 'confirmado', 'descartado'].includes(status)) {
+    return Response.json({ error: 'status inválido' }, { status: 400 });
+  }
+
+  const { data, error } = await supabase
+    .from('dji_sync_imports')
+    .select('id, file_name, takeoff_at, landing_at, total_time, aircraft_serial, aircraft_model, match_status, status, uploaded_by, created_at, mission:mission_id(name, zone, scheduled_at)')
+    .eq('organization_id', organizationId)
+    .eq('status', status)
+    .order('takeoff_at', { ascending: false })
+    .limit(100);
+  if (error) return Response.json({ error: 'Error consultando los logs pendientes' }, { status: 500 });
+
+  // `currentPersonId` deja que la pantalla sepa cuáles puede confirmar (solo el piloto que los subió).
+  return Response.json({ imports: data || [], currentPersonId: personId });
+}
+
 export async function POST(request) {
   const supabase = await createClientSSR();
   const user = await getAuthUser(supabase);

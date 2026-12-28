@@ -48,6 +48,7 @@ import {
 } from '@/lib/flightImportBridge';
 import FlightEditDialog from './_FlightEditDialog';
 import ZoneReportDialog from './_ZoneReportDialog';
+import DjiPendingImports from './_DjiPendingImports';
 // Leaflet toca `window` al importar; como en programación, se carga sin SSR.
 
 const VISUAL_CONDITIONS = ['VLOS', 'EVLOS', 'BVLOS'];
@@ -454,6 +455,18 @@ export default function BitacoraPage() {
             ))}
           </ul>
         </div>
+      )}
+
+      {/* Opción B: logs DJI auto-subidos desde el teléfono del operador, pre-cruzados con la misión.
+          Se muestran solo si hay pendientes (el propio componente se oculta cuando no hay). */}
+      {organizationId && (
+        <DjiPendingImports
+          organizationId={organizationId}
+          onConfirmed={(warnings) => {
+            if (Array.isArray(warnings) && warnings.length > 0) setDutyNotice(warnings);
+            loadFlights(organizationId);
+          }}
+        />
       )}
 
       <div className="bg-white rounded-[2rem] border border-navy-100 shadow-sm hover:shadow-md transition-shadow overflow-hidden">

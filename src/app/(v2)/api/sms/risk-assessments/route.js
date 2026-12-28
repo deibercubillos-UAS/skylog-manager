@@ -5,10 +5,15 @@
 // mande el cliente (regla S2).
 import { createClientSSR } from '@/lib/supabaseServer';
 import { resolveCurrentPerson } from '@/lib/v2/duty';
-import { evaluateInternalHazard, isAcceptanceComplete, canApproveRisk, requiredApproverForZone } from '@skylog/domain';
+import { evaluateInternalHazard, isAcceptanceComplete, canApproveRisk, requiredApproverForZone, normalizeApprovalRules } from '@skylog/domain';
 import { membershipsCanEdit } from '@/lib/v2/permissions';
 import { getAuthUser } from '@/lib/v2/authUser';
 import { dbError } from '@/lib/v2/apiErrors';
+import { createNotifications } from '@/lib/v2/notify';
+
+// Aprobadores por rol → se avisa a ese rol; por comité (srb/sag) → a las personas
+// del comité. Si no hay nadie en el comité, cae al Gerente SMS como respaldo.
+const APPROVER_ROLE = { admin: 'admin', jefe_pilotos: 'jefe_pilotos', gerente_sms: 'gerente_sms' };
 
 export async function POST(request) {
   const supabase = await createClientSSR();
@@ -27,7 +32,7 @@ export async function POST(request) {
 
   const { data: hazard, error: hazardError } = await supabase
     .from('hazards')
-    .select('id, organization_id')
+    .select('id, organization_id, description')
     .eq('id', hazardId)
     .maybeSingle();
   if (hazardError) return Response.json({ error: 'Error verificando el peligro' }, { status: 500 });
@@ -38,7 +43,7 @@ export async function POST(request) {
 
   const { data: matrix, error: matrixError } = await supabase
     .from('risk_matrices')
-    .select('tolerability')
+    .select('tolerability, approval_rules')
     .eq('organization_id', hazard.organization_id)
     .maybeSingle();
   if (matrixError) return Response.json({ error: 'Error leyendo la matriz de riesgo' }, { status: 500 });
@@ -75,6 +80,42 @@ export async function POST(request) {
     .select()
     .single();
   if (error) return dbError(error, 'sms/risk-assessments');
+
+  // Si la zona efectiva exige aprobación, avisar por la campana al rol/comité
+  // aprobador (mejor esfuerzo; nunca rompe la evaluación).
+  try {
+    const rules = normalizeApprovalRules(matrix.approval_rules || {});
+    const effectiveZone = evaluation.residualZone || evaluation.initialZone || null;
+    const approver = effectiveZone ? requiredApproverForZone(rules, effectiveZone) : null;
+    if (approver && approver !== 'auto') {
+      const notif = {
+        organizationId: hazard.organization_id,
+        type: 'sms_riesgo_aprobacion',
+        title: 'Riesgo por aprobar',
+        body: `El peligro «${hazard.description || ''}» quedó en zona ${effectiveZone} y requiere tu aprobación.`,
+        link: '/sms/riesgos',
+        actorPersonId: personId,
+        dedupeKey: `riesgo-aprobacion:${data.id}`,
+      };
+      if (APPROVER_ROLE[approver]) {
+        notif.roles = [APPROVER_ROLE[approver]];
+      } else {
+        // Comité (srb/sag): a sus integrantes; si no hay, respaldo al Gerente SMS.
+        const { data: cm } = await supabase
+          .from('sms_committee_members')
+          .select('person_id')
+          .eq('organization_id', hazard.organization_id)
+          .eq('committee', approver);
+        const personIds = (cm || []).map((c) => c.person_id);
+        if (personIds.length) notif.personIds = personIds;
+        else notif.roles = ['gerente_sms'];
+      }
+      await createNotifications(notif);
+    }
+  } catch (e) {
+    console.error('[risk-assessments] aviso de aprobación falló:', e.message);
+  }
+
   return Response.json({ riskAssessment: data });
 }
 

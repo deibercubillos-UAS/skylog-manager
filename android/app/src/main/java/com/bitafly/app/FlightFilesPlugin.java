@@ -50,6 +50,7 @@ public class FlightFilesPlugin extends Plugin {
     private static final String WORK_NAME = "bitafly-dji-sync";
     static final String PREFS = "bitafly_dji_sync";
     static final String KEY_TREE_URI = "tree_uri";
+    static final String KEY_ORG = "organization_id";
 
     private static final String[] KNOWN_PATHS = {
         "DJI/com.dji.industry.pilot/FlightRecord", // DJI Pilot 2 Enterprise (controles RC)
@@ -371,6 +372,8 @@ public class FlightFilesPlugin extends Plugin {
 
     @PluginMethod
     public void enableBackgroundSync(PluginCall call) {
+        String org = call.getString("organizationId");
+        if (org != null && !org.isEmpty()) prefs().setOrganizationId(org);
         Constraints constraints = new Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build();
@@ -395,6 +398,8 @@ public class FlightFilesPlugin extends Plugin {
 
     @PluginMethod
     public void runBackgroundSyncNow(PluginCall call) {
+        String org = call.getString("organizationId");
+        if (org != null && !org.isEmpty()) prefs().setOrganizationId(org);
         OneTimeWorkRequest req = new OneTimeWorkRequest.Builder(FlightSyncWorker.class).build();
         WorkManager.getInstance(getContext()).enqueue(req);
         call.resolve();
@@ -476,6 +481,14 @@ public class FlightFilesPlugin extends Plugin {
                 ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_TREE_URI).apply();
             } else {
                 ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_TREE_URI, uri).apply();
+            }
+        }
+        // La organización a la que el worker atribuye los vuelos subidos (la fija el JS desde la sesión).
+        void setOrganizationId(String org) {
+            if (org == null || org.isEmpty()) {
+                ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_ORG).apply();
+            } else {
+                ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_ORG, org).apply();
             }
         }
     }

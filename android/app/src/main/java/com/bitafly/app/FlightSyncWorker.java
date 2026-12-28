@@ -48,6 +48,7 @@ public class FlightSyncWorker extends Worker {
     private static final String PREFS = "bitafly_dji_sync";
     private static final String KEY_UPLOADED = "uploaded_names";
     private static final String KEY_TREE_URI = "tree_uri";
+    private static final String KEY_ORG = "organization_id";
     private static final String CHANNEL_ID = "dji_sync";
 
     private static final String[] KNOWN_PATHS = {
@@ -74,10 +75,18 @@ public class FlightSyncWorker extends Worker {
     public Result doWork() {
         Context ctx = getApplicationContext();
 
-        // PARQUEADO: no subir en segundo plano hasta que exista un endpoint de auto-guardado
-        // (la ruta actual solo parsea) y se decida confirmar-cada-uno vs guardar-directo.
-        // Ver el javadoc de la clase y doc 61 §3. Quitar este return para reactivarlo.
-        if (true) return Result.success();
+        // Reactivado (Opción B): sube a POST /api/integraciones/dji/upload, que guarda el .txt y
+        // lo deja PENDIENTE pre-cruzado con la misión (el operador confirma en la Bitácora, donde
+        // corre el chequeo §100.540). No crea el vuelo directo, así que la revisión humana no se salta.
+        SharedPreferences prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+
+        // La organización a la que pertenecen los vuelos la fija el JS (enableBackgroundSync/
+        // runBackgroundSyncNow) desde la sesión activa. Sin ella no se puede atribuir: no subir.
+        String organizationId = prefs.getString(KEY_ORG, null);
+        if (organizationId == null || organizationId.isEmpty()) {
+            Log.i(TAG, "Sin organizationId guardada; nada que sincronizar.");
+            return Result.success();
+        }
 
         String cookies = null;
         try { cookies = CookieManager.getInstance().getCookie(API_BASE); } catch (Exception ignored) {}
@@ -90,14 +99,14 @@ public class FlightSyncWorker extends Worker {
         Log.i(TAG, "Logs DJI encontrados: " + files.size());
         if (files.isEmpty()) return Result.success();
 
-        SharedPreferences prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         Set<String> uploaded = new HashSet<>(prefs.getStringSet(KEY_UPLOADED, new HashSet<>()));
 
         int imported = 0;
         for (Entry e : files) {
             if (uploaded.contains(e.name)) continue;
-            int status = uploadEntry(ctx, e, cookies);
+            int status = uploadEntry(ctx, e, cookies, organizationId);
             Log.i(TAG, "Subida " + e.name + " -> HTTP " + status);
+            // El endpoint responde 200 incluso para duplicados (idempotente); se marca como ya tratado.
             if (status == 200 || status == 201 || status == 409) {
                 uploaded.add(e.name);
                 if (status != 409) imported++;
@@ -174,7 +183,7 @@ public class FlightSyncWorker extends Worker {
         }
     }
 
-    private int uploadEntry(Context ctx, Entry e, String cookies) {
+    private int uploadEntry(Context ctx, Entry e, String cookies, String organizationId) {
         String boundary = "----bitafly" + System.currentTimeMillis();
         HttpURLConnection conn = null;
         try {
@@ -183,7 +192,7 @@ public class FlightSyncWorker extends Worker {
                 : new FileInputStream(e.file);
             if (src == null) return -1;
 
-            URL url = new URL(API_BASE + "/api/flights/import-dji");
+            URL url = new URL(API_BASE + "/api/integraciones/dji/upload");
             conn = (HttpURLConnection) url.openConnection();
             conn.setDoOutput(true);
             conn.setRequestMethod("POST");
@@ -193,6 +202,11 @@ public class FlightSyncWorker extends Worker {
             conn.setReadTimeout(60000);
 
             try (DataOutputStream out = new DataOutputStream(conn.getOutputStream()); InputStream in = src) {
+                // Campo organizationId (requerido por el endpoint de auto-guardado).
+                out.writeBytes("--" + boundary + "\r\n");
+                out.writeBytes("Content-Disposition: form-data; name=\"organizationId\"\r\n\r\n");
+                out.writeBytes(organizationId + "\r\n");
+                // El .txt del log.
                 out.writeBytes("--" + boundary + "\r\n");
                 out.writeBytes("Content-Disposition: form-data; name=\"files\"; filename=\"" + e.name + "\"\r\n");
                 out.writeBytes("Content-Type: text/plain\r\n\r\n");
@@ -221,7 +235,7 @@ public class FlightSyncWorker extends Worker {
         Notification n = new NotificationCompat.Builder(ctx, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle("BitaFly")
-            .setContentText(count + " vuelo(s) DJI sincronizado(s) automaticamente")
+            .setContentText(count + " vuelo(s) DJI por confirmar en la Bitacora")
             .setAutoCancel(true)
             .build();
         nm.notify(1001, n);

@@ -5,6 +5,7 @@
 // visual y confirmar → crea el vuelo (POST .../[id]/confirm, que reusa /api/flights con el
 // chequeo §100.540) o descartar. Solo el piloto que subió el log puede confirmarlo.
 import { useCallback, useEffect, useState } from 'react';
+import { isFolderImportAvailable, syncDjiFolderNow, enableDjiBackgroundSync } from '@/lib/flightImportBridge';
 
 const VISUAL_CONDITIONS = ['VLOS', 'EVLOS', 'BVLOS'];
 
@@ -30,6 +31,9 @@ export default function DjiPendingImports({ organizationId, onConfirmed }) {
   const [visual, setVisual] = useState({}); // id -> 'VLOS' | 'EVLOS' | 'BVLOS'
   const [busyId, setBusyId] = useState(null);
   const [error, setError] = useState(null);
+  const [syncing, setSyncing] = useState(false);
+  const [syncNote, setSyncNote] = useState(null);
+  const native = isFolderImportAvailable();
 
   const load = useCallback(async (orgId) => {
     if (!orgId) return;
@@ -45,7 +49,27 @@ export default function DjiPendingImports({ organizationId, onConfirmed }) {
     }
   }, []);
 
-  useEffect(() => { load(organizationId); }, [organizationId, load]);
+  // En la app (Android con carpeta FlightRecord): escanea y sube los .txt nuevos a la bandeja,
+  // luego recarga la lista. Es no-op en web.
+  const sync = useCallback(async (orgId) => {
+    if (!orgId || !native) { await load(orgId); return; }
+    setSyncing(true);
+    setSyncNote(null);
+    // Asegura la sincronización periódica en segundo plano (atada a esta organización).
+    enableDjiBackgroundSync(orgId);
+    try {
+      const r = await syncDjiFolderNow(orgId);
+      if (r.ran && r.uploaded > 0) setSyncNote(`${r.uploaded} log(s) nuevo(s) subido(s).`);
+      else if (r.ran && r.failed > 0) setSyncNote(`No se pudieron subir ${r.failed} log(s). Reintenta.`);
+    } catch {
+      setSyncNote('No se pudo escanear la carpeta de DJI Fly.');
+    } finally {
+      setSyncing(false);
+      await load(orgId);
+    }
+  }, [native, load]);
+
+  useEffect(() => { sync(organizationId); }, [organizationId, sync]);
 
   async function confirm(row) {
     setBusyId(row.id);
@@ -82,17 +106,33 @@ export default function DjiPendingImports({ organizationId, onConfirmed }) {
     }
   }
 
-  if (rows.length === 0) return null;
+  // En web sin pendientes no hay nada que mostrar. En la app se muestra siempre (botón de sincronizar).
+  if (rows.length === 0 && !native) return null;
 
   return (
     <div className="bg-white rounded-[2rem] border border-primary-200 shadow-sm overflow-hidden">
-      <div className="px-6 py-3.5 flex items-center gap-2 bg-primary-50/40 border-b border-primary-100">
-        <span className="material-symbols-outlined text-base text-primary-600">cloud_download</span>
-        <h3 className="font-black text-xs uppercase text-navy-400 tracking-widest">
-          Logs sincronizados por confirmar ({rows.length})
+      <div className="px-6 py-3.5 flex items-center justify-between gap-2 bg-primary-50/40 border-b border-primary-100">
+        <h3 className="font-black text-xs uppercase text-navy-400 tracking-widest flex items-center gap-2">
+          <span className="material-symbols-outlined text-base text-primary-600">cloud_download</span>
+          Logs de DJI Fly por confirmar{rows.length > 0 ? ` (${rows.length})` : ''}
         </h3>
+        {native && (
+          <button
+            type="button"
+            onClick={() => sync(organizationId)}
+            disabled={syncing}
+            className="inline-flex items-center gap-1 rounded-lg border border-primary-300 text-primary-700 px-2.5 py-1 text-xs font-bold hover:bg-primary-50 disabled:opacity-50"
+          >
+            <span className={`material-symbols-outlined text-sm ${syncing ? 'animate-spin' : ''}`}>sync</span>
+            {syncing ? 'Sincronizando…' : 'Sincronizar'}
+          </button>
+        )}
       </div>
 
+      {syncNote && <p className="mx-5 mt-4 text-sm text-navy-500 bg-navy-50 border border-navy-100 rounded-xl px-3 py-2">{syncNote}</p>}
+      {rows.length === 0 && native && !syncing && (
+        <p className="px-5 py-6 text-sm text-navy-400 text-center">No hay logs nuevos para confirmar. Pulsa <span className="font-semibold">Sincronizar</span> tras volar.</p>
+      )}
       {error && <p className="mx-5 mt-4 text-sm text-red-600 bg-red-50 border border-red-100 rounded-xl px-3 py-2">{error}</p>}
 
       <ul className="divide-y divide-navy-50">

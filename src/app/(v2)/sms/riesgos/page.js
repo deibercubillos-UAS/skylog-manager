@@ -593,28 +593,14 @@ function ChecklistRiskPanel({ organizationId, isManager }) {
 // evidencia, criterio de aceptación y el KPI que lo mide.
 function HazardCard({ hazard, matrix, approvalRules, isManager, canApproveAs, barriers, controls, indicators, roster, currentOrg, organizationId, onChanged, onNewControl, onEditHazard, onDeleteHazard, onReviewHazard }) {
   const [expanded, setExpanded] = useState(false);
-  const [evalOpen, setEvalOpen] = useState(false);
-  const [evalForm, setEvalForm] = useState({ probabilityCode: '', severityCode: '', mitigation: '', residualProbabilityCode: '', residualSeverityCode: '' });
-  const [evalBusy, setEvalBusy] = useState(false);
   const [error, setError] = useState(null);
   const [expandedCtrl, setExpandedCtrl] = useState(null);
   const [avance, setAvance] = useState({ note: '', pct: '' });
   const [avanceBusy, setAvanceBusy] = useState(false);
-  const [acceptNote, setAcceptNote] = useState('');
-  const [acceptBusy, setAcceptBusy] = useState(false);
   const [monthlyByKpi, setMonthlyByKpi] = useState({});
 
-  const assessments = hazard.risk_assessments || [];
-  const latest = assessments[assessments.length - 1];
   const barrier = barriers.find((b) => b.id === hazard.related_barrier_id);
-  const probabilityLevels = matrix?.probability_levels || [];
-  const severityLevels = matrix?.severity_levels || [];
   const linkedKpis = indicators.filter((i) => !i.is_official && i.hazard_id === hazard.id);
-
-  const effectiveZone = latest ? (latest.residual_zone || latest.initial_zone || null) : null;
-  const requiredApprover = effectiveZone ? requiredApproverForZone(approvalRules, effectiveZone) : null;
-  const needsApproval = requiredApprover && requiredApprover !== 'auto';
-  const isAccepted = needsApproval ? !!latest?.accepted_by : !!latest;
 
   // Carga perezosa de los avances de los KPI vinculados al abrir la tarjeta.
   useEffect(() => {
@@ -627,55 +613,6 @@ function HazardCard({ hazard, matrix, approvalRules, isManager, canApproveAs, ba
         .catch(() => {});
     });
   }, [expanded, linkedKpis, monthlyByKpi]);
-
-  async function handleEval(e) {
-    e.preventDefault();
-    setEvalBusy(true);
-    setError(null);
-    try {
-      const res = await fetch('/api/sms/risk-assessments', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          hazardId: hazard.id,
-          probabilityCode: evalForm.probabilityCode,
-          severityCode: evalForm.severityCode,
-          mitigation: evalForm.mitigation || null,
-          residualProbabilityCode: evalForm.residualProbabilityCode || null,
-          residualSeverityCode: evalForm.residualSeverityCode || null,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Error evaluando el peligro');
-      setEvalForm({ probabilityCode: '', severityCode: '', mitigation: '', residualProbabilityCode: '', residualSeverityCode: '' });
-      setEvalOpen(false);
-      onChanged();
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setEvalBusy(false);
-    }
-  }
-
-  async function handleApprove() {
-    setAcceptBusy(true);
-    setError(null);
-    try {
-      const res = await fetch('/api/sms/risk-assessments', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ assessmentId: latest.id, note: acceptNote || null }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'No se pudo registrar la aprobación');
-      setAcceptNote('');
-      onChanged();
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setAcceptBusy(false);
-    }
-  }
 
   async function changeStatus(control, status) {
     const res = await fetch(`/api/sms/hazard-controls/${control.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
@@ -777,56 +714,10 @@ function HazardCard({ hazard, matrix, approvalRules, isManager, canApproveAs, ba
         <div className="p-4 space-y-5">
           {error && <p className="text-xs text-red-600 bg-red-50 border border-red-100 rounded-lg px-3 py-2">{error}</p>}
 
-          {/* 1 · Evaluación */}
-          <section>
-            <p className="text-xs font-bold uppercase tracking-wide text-navy-400 mb-2">1 · Evaluación del riesgo</p>
-            {latest ? (
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className={`font-semibold rounded-full px-2 py-0.5 ${zoneMeta(latest.initial_zone).color}`}>Inicial: {zoneMeta(latest.initial_zone).label}</span>
-                {latest.residual_zone && (
-                  <span className={`font-semibold rounded-full px-2 py-0.5 ${zoneMeta(latest.residual_zone).color}`}>Residual: {zoneMeta(latest.residual_zone).label}</span>
-                )}
-                {latest.mitigation && <span className="text-navy-500">· Mitigación: {latest.mitigation}</span>}
-              </div>
-            ) : isManager ? (
-              !evalOpen ? (
-                <button type="button" onClick={() => setEvalOpen(true)} className="text-xs font-semibold text-primary-700 hover:underline">Evaluar contra la matriz</button>
-              ) : !matrix ? (
-                <p className="text-xs text-amber-600">Configura la matriz de riesgo arriba antes de evaluar.</p>
-              ) : (
-                <form onSubmit={handleEval} className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 bg-navy-50/50 rounded-xl p-3">
-                  <Field as="select" label="Probabilidad" value={evalForm.probabilityCode} onChange={(e) => setEvalForm((f) => ({ ...f, probabilityCode: e.target.value }))} required>
-                    <option value="">Selecciona…</option>
-                    {probabilityLevels.map((p) => (<option key={p.code} value={p.code}>{p.code} — {p.label}</option>))}
-                  </Field>
-                  <Field as="select" label="Severidad" value={evalForm.severityCode} onChange={(e) => setEvalForm((f) => ({ ...f, severityCode: e.target.value }))} required>
-                    <option value="">Selecciona…</option>
-                    {severityLevels.map((s) => (<option key={s.code} value={s.code}>{s.code} — {s.label}</option>))}
-                  </Field>
-                  <Field as="textarea" label="Mitigación (opcional)" value={evalForm.mitigation} onChange={(e) => setEvalForm((f) => ({ ...f, mitigation: e.target.value }))} rows={2} className="sm:col-span-2" />
-                  <Field as="select" label="Probabilidad residual (opcional)" value={evalForm.residualProbabilityCode} onChange={(e) => setEvalForm((f) => ({ ...f, residualProbabilityCode: e.target.value }))}>
-                    <option value="">—</option>
-                    {probabilityLevels.map((p) => (<option key={p.code} value={p.code}>{p.code} — {p.label}</option>))}
-                  </Field>
-                  <Field as="select" label="Severidad residual (opcional)" value={evalForm.residualSeverityCode} onChange={(e) => setEvalForm((f) => ({ ...f, residualSeverityCode: e.target.value }))}>
-                    <option value="">—</option>
-                    {severityLevels.map((s) => (<option key={s.code} value={s.code}>{s.code} — {s.label}</option>))}
-                  </Field>
-                  <div className="sm:col-span-2 mb-1 flex gap-2">
-                    <Button type="submit" disabled={evalBusy} className="text-xs px-3 py-1.5">{evalBusy ? 'Guardando…' : 'Guardar evaluación'}</Button>
-                    <Button type="button" variant="ghost" onClick={() => setEvalOpen(false)} className="text-xs px-3 py-1.5">Cancelar</Button>
-                  </div>
-                </form>
-              )
-            ) : (
-              <p className="text-xs text-navy-300">Sin evaluar todavía.</p>
-            )}
-          </section>
-
-          {/* 2 · Controles + evidencia */}
+          {/* 1 · Controles + evidencia (la evaluación del riesgo se hace en el prevuelo/despacho) */}
           <section>
             <div className="flex items-center justify-between mb-2">
-              <p className="text-xs font-bold uppercase tracking-wide text-navy-400">2 · Controles y evidencia</p>
+              <p className="text-xs font-bold uppercase tracking-wide text-navy-400">1 · Controles y evidencia</p>
               {isManager && (
                 <button type="button" onClick={() => onNewControl(hazard.id)} className="text-xs font-bold text-primary-700 hover:text-primary-800 flex items-center gap-1">
                   <span className="material-symbols-outlined text-base">add</span>Control
@@ -932,46 +823,9 @@ function HazardCard({ hazard, matrix, approvalRules, isManager, canApproveAs, ba
             )}
           </section>
 
-          {/* 3 · Criterio de aceptación */}
+          {/* 2 · KPI vinculado (opcional) */}
           <section>
-            <p className="text-xs font-bold uppercase tracking-wide text-navy-400 mb-2">3 · Criterio de aceptación</p>
-            {!latest ? (
-              <p className="text-xs text-navy-300">Evalúa el peligro para conocer su zona y quién debe aceptarlo.</p>
-            ) : (
-              <div className="rounded-xl border border-navy-100 bg-navy-50/40 p-3 text-xs space-y-1.5">
-                <p className="text-navy-600">
-                  Zona efectiva <span className={`font-semibold rounded-full px-2 py-0.5 ${zoneMeta(effectiveZone).color}`}>{zoneMeta(effectiveZone).label}</span>
-                  {' · '}Aprueba: <b>{APPROVER_LABEL[requiredApprover] || '—'}</b>
-                </p>
-                {!needsApproval ? (
-                  <p className="text-emerald-700 font-semibold flex items-center gap-1"><span className="material-symbols-outlined text-[15px]">check_circle</span>Esta zona se considera aceptada automáticamente.</p>
-                ) : isAccepted ? (
-                  <p className="text-emerald-700">
-                    <span className="material-symbols-outlined text-[15px] align-middle mr-1">verified</span>
-                    Aprobado como <b>{APPROVER_LABEL[latest.accepted_role] || latest.accepted_role}</b>
-                    {acceptedPerson?.full_name ? ` por ${acceptedPerson.full_name}` : ''}
-                    {latest.accepted_at ? ` · ${fmtDate(latest.accepted_at)}` : ''}
-                    {latest.acceptance_note ? ` · "${latest.acceptance_note}"` : ''}
-                  </p>
-                ) : canApproveAs(requiredApprover) ? (
-                  <div className="space-y-2">
-                    <p className="text-amber-700 font-semibold">Pendiente de tu aprobación como {APPROVER_LABEL[requiredApprover]}.</p>
-                    <textarea value={acceptNote} onChange={(e) => setAcceptNote(e.target.value)} rows={2} placeholder="Nota de la decisión (opcional): condiciones, acta, etc." className="w-full text-sm bg-white border border-navy-200 rounded-lg px-3 py-2 placeholder:text-navy-300 focus:outline-none focus:ring-2 focus:ring-primary-300" />
-                    <Button onClick={handleApprove} disabled={acceptBusy} className="text-xs px-3 py-1.5">
-                      <span className="material-symbols-outlined text-[15px] align-middle mr-1">task_alt</span>
-                      {acceptBusy ? 'Registrando…' : `Aprobar como ${APPROVER_LABEL[requiredApprover]}`}
-                    </Button>
-                  </div>
-                ) : (
-                  <p className="text-amber-700">Pendiente de aprobación de {APPROVER_LABEL[requiredApprover]}. Tu rol no tiene esa facultad.</p>
-                )}
-              </div>
-            )}
-          </section>
-
-          {/* 4 · KPI vinculado */}
-          <section>
-            <p className="text-xs font-bold uppercase tracking-wide text-navy-400 mb-2">4 · KPI que mide este peligro</p>
+            <p className="text-xs font-bold uppercase tracking-wide text-navy-400 mb-2">2 · KPI que mide este peligro (opcional)</p>
             {linkedKpis.length === 0 ? (
               <p className="text-xs text-navy-300">Ningún KPI mide este peligro todavía. Créalo en <a className="underline" href="/sms/indicadores">Indicadores</a>.</p>
             ) : (

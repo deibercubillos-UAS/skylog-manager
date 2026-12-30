@@ -763,6 +763,41 @@ export async function generateOccurrenceReportPdf({ type, fields, events, severi
   doc.save(`${(OCCURRENCE_TITLES[type] || 'reporte').toLowerCase().replace(/\s+/g, '-')}-en-blanco-${slugify(orgName)}.pdf`);
 }
 
+// Cronograma de programación anual: una fila por actividad y una columna por mes. Las filas con datos son las sesiones
+// del cronograma de capacitación SMS proyectadas al año (con sus fechas programadas); el resto son renglones vacíos para
+// que la organización anote sus otras actividades del año (auditorías, simulacros, comités…). Sin actividades sale
+// la cuadrícula vacía.
+const MONTHS_SHORT = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
+export async function generateAnnualSchedulePdf({ year, activities }, { orgName, logoUrl, format, org }) {
+  const { doc, startY } = await baseDoc({ orgName, logoUrl, format, org, title: 'Cronograma de Programación Anual', subtitle: year ? `Año ${year}` : 'Año: ____________' });
+  const list = activities || [];
+  const cell = (a, m) => {
+    const days = (a.dates || []).filter((d) => Number(String(d).slice(5, 7)) === m + 1).map((d) => Number(String(d).slice(8, 10)));
+    if (!days.length) return '';
+    return days.length <= 4 ? days.join(', ') : `×${days.length}`;
+  };
+  const body = list.map((a) => [`${a.name}${a.recurrence ? ` (${a.recurrence})` : ''}`, a.group || '', ...MONTHS_SHORT.map((_, m) => cell(a, m)), '']);
+  const blankRows = Math.max(0, 14 - body.length);
+  for (let i = 0; i < blankRows; i += 1) body.push(Array(15).fill(''));
+  autoTable(doc, {
+    startY,
+    head: [['ACTIVIDAD', 'ÁREA', ...MONTHS_SHORT, 'RESPONSABLE']],
+    body,
+    styles: { ...TABLE_STYLES, fontSize: 6.5, cellPadding: 1.2, overflow: 'linebreak', lineColor: [150, 165, 180], lineWidth: 0.2 },
+    bodyStyles: { minCellHeight: 9, fillColor: [255, 255, 255] },
+    alternateRowStyles: { fillColor: [255, 255, 255] },
+    headStyles: HEAD_STYLES,
+    columnStyles: { 0: { cellWidth: 56 }, 1: { cellWidth: 22 }, ...Object.fromEntries(MONTHS_SHORT.map((_, i) => [i + 2, { cellWidth: 14.5, halign: 'center' }])), 14: { cellWidth: 25 } },
+    margin: { left: 10, right: 10 },
+  });
+  const y = doc.lastAutoTable.finalY + 5;
+  doc.setFontSize(7);
+  doc.setTextColor(110);
+  doc.text('En cada mes: los números son los días programados; «×N» = N sesiones en el mes. Marque o anote encima lo ejecutado.', 10, y);
+  drawFooterNote(doc, '');
+  doc.save(`cronograma-programacion-anual${year ? `-${year}` : ''}-${slugify(orgName)}.pdf`);
+}
+
 // Acuse de recibo de manuales y documentación: formato imprimible (una persona) con la lista de los manuales vigentes de
 // la organización —título, categoría, versión y vigencia—, constancia de recibo y firmas. La fecha de recibo se llena solo
 // si la persona ya confirmó la lectura en BitaFly; lo demás (documento de identidad, firma, observaciones) queda en blanco.

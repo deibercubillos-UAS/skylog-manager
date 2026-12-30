@@ -24,6 +24,7 @@ import {
   generateCrewMemberFilePdf,
   generateEmergencyDirectoryPdf,
   generateOccurrenceReportPdf,
+  generateAnnualSchedulePdf,
   generateTrainingReportPdf,
   generateSupplierListPdf,
   generateSupplierAuditFormPdf,
@@ -46,6 +47,7 @@ const REPORT_DEFS = [
   { key: 'proveedores_auditoria', title: 'Formato de Auditoría al Proveedor', description: 'Formato imprimible por proveedor con el checklist que configuró la organización (documentos, herramientas, infraestructura…).', icon: 'fact_check', tile: 'bg-sky-700 text-white', wash: 'from-sky-50 to-white', needsSupplier: true },
   { key: 'duty', title: 'Tiempos de Servicio', description: 'Registro diario por piloto — §100.540.', icon: 'schedule', tile: 'bg-indigo-500 text-white', wash: 'from-indigo-50 to-white', needsPeriod: true },
   { key: 'prevuelo', title: 'Lista de chequeo pre-vuelo', description: 'Formato imprimible con los pasos de tus listas de la categoría Prevuelo, casillas Sí / No / N/A, datos del vuelo y firmas.', icon: 'checklist', tile: 'bg-lime-600 text-white', wash: 'from-lime-50 to-white', needsChecklist: true },
+  { key: 'cronograma_anual', title: 'Cronograma de programación anual', description: 'Actividades del año por mes: trae las fechas de tu cronograma de capacitación SMS y renglones libres para las demás actividades (auditorías, simulacros, comités…).', icon: 'calendar_month', tile: 'bg-teal-500 text-white', wash: 'from-teal-50 to-white', needsYear: true },
   { key: 'vor', title: 'Formato VOR (en blanco)', description: 'Reporte VOR para diligenciar a mano, con los mismos campos del formulario de tu organización (incluidas tus preguntas propias).', icon: 'campaign', tile: 'bg-amber-500 text-white', wash: 'from-amber-50 to-white', blankOnly: true },
   { key: 'mor', title: 'Formato MOR (en blanco)', description: 'Reporte MOR para diligenciar a mano, con los mismos campos del formulario de tu organización (incluidas tus preguntas propias).', icon: 'report', tile: 'bg-red-500 text-white', wash: 'from-red-50 to-white', blankOnly: true },
   { key: 'emergencias', title: 'Números de emergencia', description: 'Directorio imprimible con los números que cargó tu organización: 123, bomberos, torre de control y los que necesites. Se carga en Operación → Emergencias.', icon: 'emergency', tile: 'bg-red-600 text-white', wash: 'from-red-50 to-white' },
@@ -83,6 +85,7 @@ export default function ReportesPage() {
   const [checklistId, setChecklistId] = useState('');
   const [crewList, setCrewList] = useState([]);
   const [crewId, setCrewId] = useState('');
+  const [year, setYear] = useState(new Date().getFullYear());
   const [supplierId, setSupplierId] = useState('');
   const [trainingType, setTrainingType] = useState(TRAINING_TYPES[0]);
   const [busy, setBusy] = useState(false);
@@ -258,6 +261,11 @@ export default function ReportesPage() {
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Error consultando tiempos de servicio');
         await generateDutyReportPdf(data.periods, { orgName, org: orgNit, logoUrl, format: fmt, periodLabel });
+      } else if (def.key === 'cronograma_anual') {
+        const res = await fetch(`/api/reportes/cronograma-anual?${new URLSearchParams({ organizationId, year: String(year) })}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Error consultando el cronograma');
+        await generateAnnualSchedulePdf({ year: data.year, activities: data.activities }, { orgName, logoUrl, format: fmt, org: data.org || orgNit });
       } else if (def.key === 'vor' || def.key === 'mor') {
         // La definición del formulario (campos visibles, obligatorios y preguntas propias) es la de la organización.
         let fields = effectiveFormFields(def.key, []);
@@ -317,6 +325,7 @@ export default function ReportesPage() {
         case 'proveedores_auditoria': await generateSupplierAuditFormPdf({ suppliers: [], criteria: [] }, base); break;
         case 'duty': await generateDutyReportPdf([], base); break;
         case 'eta': await generateEtaReportPdf([], base); break;
+        case 'cronograma_anual': await generateAnnualSchedulePdf({ year, activities: [] }, base); break;
         case 'vor':
         case 'mor': await handleGenerate(def); return;
         case 'emergencias': await generateEmergencyDirectoryPdf({ contacts: [], org: base.org }, base); break;
@@ -411,6 +420,17 @@ export default function ReportesPage() {
                         {b.model ? ` — ${b.model}` : ''}
                       </option>
                     ))}
+                  </select>
+                </div>
+              )}
+              {def.needsYear && (
+                <div>
+                  <label className="text-xs font-medium text-navy-400 block mb-1">Año</label>
+                  <select value={year} onChange={(e) => setYear(Number(e.target.value))} className="text-sm border border-navy-200 rounded-lg px-2 py-1.5">
+                    {[0, 1, 2, -1].map((d) => {
+                      const y = new Date().getFullYear() + d;
+                      return <option key={y} value={y}>{y}</option>;
+                    })}
                   </select>
                 </div>
               )}

@@ -144,7 +144,8 @@ export default function TripulacionPage() {
       // el servidor rechazara toda la edición —también el cambio de rol— cuando la persona ya tiene cuenta.
       const norm = (v) => (v == null ? '' : String(v));
       const candidates = {
-        documentType: [editForm.documentType, m.person.document_type],
+        // El formulario muestra «CC» cuando no hay tipo guardado: eso no es un cambio hecho por quien edita.
+        documentType: [editForm.documentType, m.person.document_type || 'CC'],
         documentNumber: [editForm.documentNumber, m.person.document_number],
         email: [editForm.email, m.person.email],
         phone: [editForm.phone, m.person.phone],

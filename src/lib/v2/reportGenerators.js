@@ -663,6 +663,106 @@ export async function generateEmergencyDirectoryPdf({ contacts, org }, { orgName
   doc.save(`numeros-de-emergencia-${slugify(orgName)}.pdf`);
 }
 
+// Formato VOR / MOR en blanco para diligenciar a mano: los mismos campos que el formulario de la aplicación para ese tipo
+// (los estándar visibles, con su nombre, orden y obligatoriedad, y las preguntas propias que configuró la organización).
+// Sin datos de ningún suceso: solo recuadros, casillas y renglones vacíos.
+const OCCURRENCE_TITLES = { vor: 'REPORTE VOR', mor: 'REPORTE MOR' };
+export async function generateOccurrenceReportPdf({ type, fields, events, severities, org }, { orgName, logoUrl, format }) {
+  const { jsPDF } = await import('jspdf');
+  const logo = (await resolveLogo(logoUrl)) || (await fetchBitaflyLogo());
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const nit = org?.nit ? `NIT: ${org.nit}` : '';
+  const palette = formPalette(await dominantLogoColor(logo));
+  const title = OCCURRENCE_TITLES[type] || 'REPORTE DE SUCESO';
+  const footer = `${title} · Formato en blanco · Generado el ${new Date().toLocaleString('es-CO')} · Creado con BITAFLY`;
+  const visible = (fields || []).filter((f) => f.visible !== false);
+  const mark = (f) => `${f.label}${f.required ? ' *' : ''}`;
+
+  let kit = createFormKit(doc, { logo, nit, title, format, palette, width: 190 });
+  kit.header();
+  const ensure = (h) => {
+    if (kit.y + h <= 272) return;
+    kit.footnote(footer);
+    doc.addPage();
+    kit = createFormKit(doc, { logo, nit, title, format, palette, width: 190 });
+    kit.header();
+  };
+
+  // Lista de opciones con casilla, a dos columnas.
+  const checkList = (items, perRow = 2) => {
+    const colW = 190 / perRow;
+    doc.setFontSize(8);
+    const lines = items.map((t) => doc.splitTextToSize(String(t), colW - 9));
+    for (let i = 0; i < items.length; i += perRow) {
+      const rowLines = lines.slice(i, i + perRow);
+      const h = Math.max(6.5, Math.max(...rowLines.map((l) => l.length)) * 3.8 + 2.6);
+      ensure(h);
+      doc.rect(FORM_L, kit.y, 190, h);
+      rowLines.forEach((l, k) => {
+        const x = FORM_L + k * colW;
+        doc.rect(x + 2, kit.y + 2, 3.2, 3.2);
+        doc.text(l, x + 7.5, kit.y + 4.6);
+        if (k > 0) doc.line(x, kit.y, x, kit.y + h);
+      });
+      kit.y += h;
+    }
+  };
+  const textRow = (label) => { ensure(12); kit.row([{ w: 190, label }], []); };
+  const yesNo = (label) => { ensure(12); kit.row([{ w: 190, label }], ['Sí [   ]          No [   ]']); };
+
+  kit.section('DATOS DEL REPORTE');
+  for (const f of visible) {
+    if (f.kind === 'standard') {
+      if (f.field_key === 'event') {
+        ensure(30);
+        kit.section(mark(f).toUpperCase() + ' (MARQUE CON X)');
+        checkList([...(events || []).map((e) => `${e.code} — ${e.label}`), 'Otro: ______________________________________________'], 1);
+      } else if (f.field_key === 'severity') {
+        ensure(20);
+        kit.section(mark(f).toUpperCase());
+        checkList((severities || []).map((x) => x.label), 3);
+      } else if (f.field_key === 'occurred_at') {
+        ensure(12);
+        kit.row([{ w: 95, label: `Fecha del suceso${f.required ? ' *' : ''}` }, { w: 95, label: `Hora del suceso (hora de Colombia)${f.required ? ' *' : ''}` }], []);
+      } else if (f.field_key === 'description') {
+        ensure(46);
+        kit.section(mark(f).toUpperCase());
+        kit.box('', 38);
+      } else if (f.field_key === 'confidential') {
+        yesNo(mark(f));
+      } else {
+        textRow(mark(f));
+      }
+    } else if (f.input_type === 'textarea') {
+      ensure(32);
+      kit.section(mark(f).toUpperCase());
+      kit.box('', 24);
+    } else if (f.input_type === 'select' && (f.options || []).length) {
+      ensure(24);
+      kit.section(mark(f).toUpperCase());
+      checkList(f.options, 2);
+    } else if (f.input_type === 'boolean') {
+      yesNo(mark(f));
+    } else {
+      textRow(mark(f));
+    }
+  }
+
+  ensure(44);
+  kit.section('QUIEN REPORTA');
+  kit.row([{ w: 95, label: 'Nombre completo' }, { w: 95, label: 'Cargo' }], []);
+  kit.row([{ w: 95, label: 'Teléfono o correo' }, { w: 95, label: 'Firma' }], []);
+  if (visible.some((f) => f.required)) {
+    doc.setFontSize(7);
+    doc.setTextColor(110);
+    doc.text('* Campo obligatorio.', FORM_L, kit.y + 4);
+    doc.setTextColor(...palette.ink);
+    kit.y += 4;
+  }
+  kit.footnote(footer);
+  doc.save(`${(OCCURRENCE_TITLES[type] || 'reporte').toLowerCase().replace(/\s+/g, '-')}-en-blanco-${slugify(orgName)}.pdf`);
+}
+
 // Acuse de recibo de manuales y documentación: formato imprimible (una persona) con la lista de los manuales vigentes de
 // la organización —título, categoría, versión y vigencia—, constancia de recibo y firmas. La fecha de recibo se llena solo
 // si la persona ya confirmó la lectura en BitaFly; lo demás (documento de identidad, firma, observaciones) queda en blanco.

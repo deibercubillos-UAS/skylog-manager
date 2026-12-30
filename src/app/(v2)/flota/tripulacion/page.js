@@ -140,22 +140,30 @@ export default function TripulacionPage() {
     setBusy(true);
     setError(null);
     try {
-      const personRes = await fetch(`/api/flota/roster/${m.person.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          documentType: editForm.documentType,
-          documentNumber: editForm.documentNumber,
-          email: editForm.email,
-          phone: editForm.phone,
-          licenseNumber: editForm.licenseNumber,
-          medicalCertExpiry: editForm.medicalCertExpiry || null,
-          emergencyContactName: editForm.emergencyContactName,
-          emergencyContactPhone: editForm.emergencyContactPhone,
-        }),
-      });
-      const personData = await personRes.json();
-      if (!personRes.ok) throw new Error(personData.error || 'Error actualizando la persona');
+      // Solo se envían los datos que de verdad cambiaron: mandar los de identidad (documento, correo) sin cambios hacía que
+      // el servidor rechazara toda la edición —también el cambio de rol— cuando la persona ya tiene cuenta.
+      const norm = (v) => (v == null ? '' : String(v));
+      const candidates = {
+        documentType: [editForm.documentType, m.person.document_type],
+        documentNumber: [editForm.documentNumber, m.person.document_number],
+        email: [editForm.email, m.person.email],
+        phone: [editForm.phone, m.person.phone],
+        licenseNumber: [editForm.licenseNumber, m.person.license_number],
+        medicalCertExpiry: [editForm.medicalCertExpiry || null, m.person.medical_cert_expiry],
+        emergencyContactName: [editForm.emergencyContactName, m.person.emergency_contact_name],
+        emergencyContactPhone: [editForm.emergencyContactPhone, m.person.emergency_contact_phone],
+      };
+      const changed = {};
+      for (const [key, [now, before]] of Object.entries(candidates)) if (norm(now) !== norm(before)) changed[key] = now;
+      if (Object.keys(changed).length) {
+        const personRes = await fetch(`/api/flota/roster/${m.person.id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(changed),
+        });
+        const personData = await personRes.json();
+        if (!personRes.ok) throw new Error(personData.error || 'Error actualizando la persona');
+      }
 
       if (canRoles && editForm.role !== m.role) {
         const roleRes = await fetch(`/api/flota/roster/membership/${m.id}`, {

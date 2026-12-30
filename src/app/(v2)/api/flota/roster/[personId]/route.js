@@ -60,6 +60,16 @@ export async function PATCH(request, { params }) {
   }
   if (Object.keys(patch).length === 0) return Response.json({ error: 'Nada para actualizar' }, { status: 400 });
 
+  // Un valor igual al que ya está guardado no es un cambio: se descarta. Así reenviar el formulario completo no choca con
+  // la regla de datos de identidad (que solo bloquea cambiarlos de verdad).
+  const { data: current } = await admin.from('people').select(Object.keys(patch).join(',')).eq('id', personId).maybeSingle();
+  if (current) {
+    for (const column of Object.keys(patch)) {
+      if (String(current[column] ?? '') === String(patch[column] ?? '')) delete patch[column];
+    }
+    if (Object.keys(patch).length === 0) return Response.json({ person: current, unchanged: true });
+  }
+
   // Los datos de identidad (correo, documento, nombre) solo los cambia la propia persona, o un gestor cuando esa
   // persona existe únicamente en organizaciones que él gestiona y no tiene cuenta. Cambiar el correo de alguien de otra
   // empresa permitía invitarse a sí mismo y quedarse con su identidad (auditoría 2026-10-16 C3).

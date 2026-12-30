@@ -1145,7 +1145,7 @@ function ImportRowCard({ row, fleet, confirming, onChange, onConfirm, onDiscard 
               <p className="text-xs font-bold uppercase text-amber-700 flex items-center gap-1">
                 <span className="material-symbols-outlined text-base">flight</span> Dron fuera de la flota
               </p>
-              <p className="text-sm text-amber-800">Cuenta master: se importa igual, sin aeronave asignada (serial <span className="font-mono">{row.aircraftSerial}</span>, queda en las notas).</p>
+              <p className="text-sm text-amber-800">Se importa igual, sin aeronave asignada (serial <span className="font-mono">{row.aircraftSerial}</span>, queda en las notas).</p>
             </div>
           ) : row.fleetMatch === 'unknown' ? (
             <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2">

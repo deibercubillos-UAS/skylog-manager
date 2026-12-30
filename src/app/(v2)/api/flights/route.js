@@ -19,6 +19,7 @@ import { getAuthUser } from '@/lib/v2/authUser';
 import { asBogotaInstant } from '@/lib/v2/dispatchContext';
 import { dbError } from '@/lib/v2/apiErrors';
 import { isPlatformSuperadmin } from '@/lib/v2/platformAdmin';
+import { orgAllowsOutsideFleet } from '@/lib/v2/fleetPolicy';
 
 const VISUAL_CONDITIONS = ['VLOS', 'EVLOS', 'BVLOS'];
 const PAGE_SIZE = 200;
@@ -156,9 +157,10 @@ export async function POST(request) {
   // bloquea: no es un vuelo de la empresa. El hardware manda: se asigna la aeronave cuyo serial coincide
   // (no la que el cliente haya elegido). Si el log no trae serial (algunos modelos de consumo), se
   // permite con la aeronave que el gestor asigne — no se puede verificar la propiedad por hardware.
-  // Cuenta master (superadmin): puede cargar el log de cualquier dron, esté o no en la flota. Si no está, el vuelo se guarda
-  // sin aeronave (no suma horas a ninguna) y el serial del log queda anotado en las notas para no perder el dato.
-  const isMaster = isPlatformSuperadmin(memberships);
+  // Cuenta master (superadmin) y organizaciones con la marca `allow_flights_outside_fleet` (p. ej. BitaFly): pueden cargar el log
+  // de un dron que no está en la flota. En ese caso el vuelo se guarda sin aeronave (no suma horas a ninguna) y el serial del
+  // log queda anotado en las notas para no perder el dato.
+  const isMaster = isPlatformSuperadmin(memberships) || (imported && (await orgAllowsOutsideFleet(createAdminClient(), organizationId)));
   let resolvedAircraftId = aircraftId;
   let notesText = notes;
   if (imported && typeof aircraftSerial === 'string' && aircraftSerial.trim()) {

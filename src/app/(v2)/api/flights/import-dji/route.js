@@ -22,12 +22,13 @@
 // avanza solo porque `aircraft.total_hours` se actualiza en cada vuelo
 // (Fase 1) y `usedHours()` en `/flota/baterias` lo resta de
 // `installed_at_aircraft_hours` — no hace falta ninguna pieza nueva.
-import { createClientSSR } from '@/lib/supabaseServer';
+import { createClientSSR, createAdminClient } from '@/lib/supabaseServer';
 import { resolveCurrentPerson } from '@/lib/v2/duty';
 import { parseDjiTxtBuffer, errorText } from '@/lib/djiParser';
 import { signFlightImport } from '@/lib/v2/flightImportToken';
 import { getAuthUser } from '@/lib/v2/authUser';
 import { isPlatformSuperadmin } from '@/lib/v2/platformAdmin';
+import { orgAllowsOutsideFleet } from '@/lib/v2/fleetPolicy';
 import { checkRateLimit } from '@/lib/rateLimiter';
 import { checkDjiImportBatch, DJI_IMPORT_LIMITS, buildTelemetryTrack } from '@skylog/domain';
 
@@ -91,7 +92,7 @@ export async function POST(request) {
     }
   }
 
-  const isMaster = isPlatformSuperadmin(memberships);
+  const isMaster = isPlatformSuperadmin(memberships) || (await orgAllowsOutsideFleet(createAdminClient(), organizationId));
   const results = [];
   for (const file of files) {
     try {
@@ -123,7 +124,7 @@ export async function POST(request) {
       //   no_serial → el log no trae serial (algunos modelos de consumo): no se puede verificar, se asigna a mano.
       const aircraftSerial = parsed._meta?.serial_aeronave_full || parsed.serial_aeronave || null;
       const matchedAircraft = aircraftSerial ? fleetBySerial.get(normSerial(aircraftSerial)) || null : null;
-      // 'external': dron fuera de la flota, pero la cuenta master (superadmin) puede importarlo igual.
+      // 'external': dron fuera de la flota, pero se puede importar igual (cuenta master u organización con la marca de «fuera de flota»).
       const fleetMatch = !aircraftSerial ? 'no_serial' : matchedAircraft ? 'matched' : isMaster ? 'external' : 'unknown';
       const aircraftLabel = matchedAircraft
         ? `${matchedAircraft.model?.brand || ''} ${matchedAircraft.model?.model || ''} — ${matchedAircraft.serial_number}`.trim()
